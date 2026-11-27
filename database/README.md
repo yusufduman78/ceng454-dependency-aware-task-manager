@@ -1,5 +1,5 @@
-# Veritabanı
+# Database
 
-PostgreSQL şemasını, bütünlük kısıtlarını ve raporlama SQL'ini burada tutun. Yönetici arayüzünün çalıştıracağı önceden tanımlı görünüm ve indeks ifadelerini, ayrıca pgAudit yapılandırma adımlarını burada belgeleyin.
+Keep the PostgreSQL schema, integrity constraints, and reporting SQL here. Document the predefined view and index statements used by administrators and the pgAudit configuration steps.
 
-API işlemlerine ait parametreli sorgular, bunları kullanan psycopg koduyla birlikte backend altında tutulabilir.
+Parameterized SQL used by a specific API operation can live with its psycopg code in the backend.
