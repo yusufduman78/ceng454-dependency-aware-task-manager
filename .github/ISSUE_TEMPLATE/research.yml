@@ -1,0 +1,17 @@
+name: Research or decision
+description: Investigate a question or agree on a technical direction.
+body:
+  - type: textarea
+    id: question
+    attributes:
+      label: Question
+      description: What are we trying to find out or decide?
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Completion criteria
+      description: What evidence, experiment, or decision will close this issue?
+    validations:
+      required: true

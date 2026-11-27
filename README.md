@@ -1,33 +1,35 @@
 # Dependency-Aware Project and Task Management System
 
-CENG454 Database Applications dersi için web tabanlı proje ve görev yönetim sistemi. Ekipler proje oluşturabilecek, görev atayabilecek, öncelik ve son tarih belirleyebilecek. Sistem, görevler arasındaki önkoşulları takip edecek, döngüsel bağımlılıkları engelleyecek ve önkoşulları tamamlanmadığı için ilerleyemeyen görevleri gösterecek.
+A web application for the CENG454 Database Applications course. Teams will create projects, assign tasks, set priorities and deadlines, and define task prerequisites. The application will prevent circular dependencies, show tasks blocked by incomplete prerequisites, and report the downstream impact of delays.
 
-Proje başlangıç aşamasında. Bu depo proje kapsamını ve geliştirme klasörlerini içeriyor.
+**Stage** — Early development. The repository contains the project scope and a scaffold for the database, API, and web interface.
 
-Uygulamada `admin` ve `regular user` rolleri kullanılacak. Roller ve proje üyeliğine bağlı izinler [proje kapsamında](docs/project-scope.md#rol-tabanlı-erişim-kontrolü) tanımlanıyor.
+## Technology
 
-## Teknolojiler
+- PostgreSQL for relational data and pgAudit for logging selected database operations.
+- Python, FastAPI, and psycopg for the API. The team will write SQL by hand and pass query parameters through psycopg.
+- React, JavaScript, HTML, CSS, and Bootstrap for the web interface.
 
-- Veriler PostgreSQL'de saklanacak. Seçili işlemler pgAudit ile kaydedilecek.
-- Backend Python ve FastAPI ile geliştirilecek. Veri erişimi, psycopg ile doğrudan çalıştırılan, elle yazılmış parametreli SQL sorgularıyla sağlanacak.
-- Frontend React, JavaScript ve Bootstrap ile geliştirilecek.
+## Project layout
 
-## Depo yapısı
-
-| Klasör | İçerik |
+| Directory | Contents |
 | --- | --- |
-| [`database/`](database/) | PostgreSQL şeması, SQL sorguları, raporlama görünümleri ve pgAudit yapılandırması |
-| [`backend/`](backend/) | FastAPI uç noktaları, psycopg bağlantısı ve işlem yönetimi |
-| [`frontend/`](frontend/) | Görev panosu, bağımlılık ekranları, raporlar ve yönetici arayüzü |
-| [`research/`](research/) | PostgreSQL, görev bağımlılıkları ve denetim kaydı araştırma notları |
-| [`docs/`](docs/) | [Proje kapsamı](docs/project-scope.md), tasarım kararları ve rapor |
+| [`database/`](database/) | PostgreSQL schema, reporting SQL, and pgAudit configuration |
+| [`backend/`](backend/) | FastAPI endpoints, database access, and transaction handling |
+| [`frontend/`](frontend/) | Task board, dependency views, reports, and administration |
+| [`research/`](research/) | Research notes and references |
+| [`docs/`](docs/) | [Project scope](docs/project-scope.md), design decisions, and course report |
 
-## Çalışma planı
+## Development plan
 
-- [ ] ER diyagramını ve ilişkisel şemayı tasarla.
-- [ ] FastAPI'de rol ve proje üyeliği kontrollerini uygula. Yönetici işlemlerini ve projeler arası erişimi doğrula.
-- [ ] Proje, görev, üyelik ve bağımlılık işlemleri için SQL ve API uç noktalarını geliştir.
-- [ ] Döngü kontrolü, bloke görevler ve gecikme etki analizi için sorguları geliştir.
-- [ ] Görev panosunu, raporları ve yönetici arayüzünü oluştur.
-- [ ] Görev değişiklik geçmişini, pgAudit kayıtlarını ve yönetici DDL işlemlerini doğrula.
-- [ ] Entegrasyonu tamamla, çalıştırma adımlarını belgele ve ders raporunu hazırla.
+- [ ] Design the ER diagram and relational schema.
+- [ ] Implement the [two application roles and project access rules](docs/project-scope.md#role-based-access-control) in FastAPI.
+- [ ] Build SQL statements and API endpoints for projects, tasks, memberships, and dependencies.
+- [ ] Implement cycle detection, blocked-task queries, and delay-impact analysis.
+- [ ] Build the task board, reports, and administration interface.
+- [ ] Verify task change history, pgAudit logging, and administrative DDL operations.
+- [ ] Complete integration, document setup, and prepare the course report.
+
+## Contributing
+
+Start with an issue, work on a branch, and open a focused PR. One teammate with write access reviews the change before it goes into `main`. The full workflow is in [CONTRIBUTING.md](CONTRIBUTING.md).

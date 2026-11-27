@@ -1,3 +1,5 @@
-# Araştırma
+# Research
 
-PostgreSQL'de özyinelemeli sorgular, döngü kontrolü, gecikme etki analizi, raporlama görünümleri ve pgAudit hakkında kaynakları ve tasarım notlarını burada tutun.
+Use the [note template](template.md) for findings that inform the project. Link each note to its issue and include enough detail for a teammate to check the sources or repeat an experiment.
+
+Initial topics include recursive PostgreSQL queries, cycle detection, delay-impact analysis, reporting views, and pgAudit. Record decisions that change the design in [docs/decisions](../docs/decisions/).

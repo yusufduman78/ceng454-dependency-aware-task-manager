@@ -1,5 +1,5 @@
 # Backend
 
-FastAPI uygulaması, psycopg bağlantıları ve parametreli SQL sorguları burada tutulur. İlk çalıştırılabilir sürümde kurulum adımlarını ve yerel bağlantı ayarlarını belgeleyin.
+Keep the FastAPI application, psycopg connections, and parameterized SQL here. Document setup and local connection settings with the first runnable version.
 
-API erişim kontrolleri için [rol ve proje üyeliği kurallarını](../docs/project-scope.md#rol-tabanlı-erişim-kontrolü) kullanın.
+Use the [role and project access rules](../docs/project-scope.md#role-based-access-control) when implementing API authorization.
