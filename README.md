@@ -4,6 +4,8 @@ CENG454 Database Applications dersi için web tabanlı proje ve görev yönetim 
 
 Proje başlangıç aşamasında. Bu depo proje kapsamını ve geliştirme klasörlerini içeriyor.
 
+Uygulamada `admin` ve `regular user` rolleri kullanılacak. Roller ve proje üyeliğine bağlı izinler [proje kapsamında](docs/project-scope.md#rol-tabanlı-erişim-kontrolü) tanımlanıyor.
+
 ## Teknolojiler
 
 - Veriler PostgreSQL'de saklanacak. Seçili işlemler pgAudit ile kaydedilecek.
@@ -23,6 +25,7 @@ Proje başlangıç aşamasında. Bu depo proje kapsamını ve geliştirme klasö
 ## Çalışma planı
 
 - [ ] ER diyagramını ve ilişkisel şemayı tasarla.
+- [ ] FastAPI'de rol ve proje üyeliği kontrollerini uygula. Yönetici işlemlerini ve projeler arası erişimi doğrula.
 - [ ] Proje, görev, üyelik ve bağımlılık işlemleri için SQL ve API uç noktalarını geliştir.
 - [ ] Döngü kontrolü, bloke görevler ve gecikme etki analizi için sorguları geliştir.
 - [ ] Görev panosunu, raporları ve yönetici arayüzünü oluştur.

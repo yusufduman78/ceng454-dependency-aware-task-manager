@@ -2,7 +2,21 @@
 
 CENG454 Database Applications, 2026–2027 Güz
 
-Bu belge, ders için hazırlanan proje önerisinin teknik kapsamını özetler.
+Bu belge, proje önerisinin teknik kapsamını ve ders geri bildiriminde istenen rol tabanlı erişim kontrolünü özetler.
+
+## Rol tabanlı erişim kontrolü
+
+| İşlem | `regular user` | `admin` |
+| --- | --- | --- |
+| Proje oluşturma | İzinli | İzinli |
+| Görevleri, atamaları ve bağımlılıkları yönetme, proje raporlarını görme | Üyesi olduğu projelerde | Üyesi olduğu projelerde |
+| Proje ayarlarını ve üyelikleri yönetme, projeyi silme | Sahibi olduğu projelerde | Sahibi olduğu projelerde |
+| Kullanıcıların uygulama rollerini yönetme, yönetici raporlarına erişme | Reddedilir | İzinli |
+| Önceden tanımlanmış raporlama görünümlerini ve indeksleri oluşturma veya kaldırma | Reddedilir | İzinli |
+
+Projeyi oluşturan kullanıcı projenin sahibi ve üyesi olur. Görevler yalnızca aynı projenin üyelerine atanabilir. Proje sahipliği ve üyeliği ilgili proje üzerindeki erişimi belirler.
+
+FastAPI, korumalı her istekte kullanıcının rolünü ve işlem için gereken proje üyeliğini veya sahipliğini sunucu tarafında kontrol edecek. Doğrulama senaryoları, normal kullanıcının yönetici işlemlerinden reddedilmesini, üye olmadığı projeye erişimin engellenmesini ve yöneticinin tanımlı raporlama işlemlerini yapabilmesini kapsayacak.
 
 ## DQL
 
