@@ -1,21 +1,23 @@
 # Frontend
 
-React and Bootstrap interface: task board, task details and dependencies, dependency graph, reports, and administration.
+React and Bootstrap interface: home page with your tasks, task board, task details and dependencies, dependency graph, reports, activity feed, and administration.
 
 ```powershell
 npm install
 npm run dev      # http://localhost:5173, forwards /api to http://127.0.0.1:8000
 npm test         # unit tests (vitest)
-npm run build    # production build in dist/
+npm run lint     # ESLint with the React hooks rules
+npm run build    # production build in dist/, served by the API at http://127.0.0.1:8000
 ```
 
 | Path | Purpose |
 | --- | --- |
 | `src/api.js` | Fetch wrapper with the session token |
 | `src/auth.jsx` | Signed-in user context |
-| `src/pages/` | Sign-in, project list, project workspace, administration |
-| `src/components/` | Board, task detail modal, dependency graph, reports, members and settings |
-| `src/lib/graph.js` | Layered layout and reachability for the dependency graph |
+| `src/pages/` | Sign-in, home (projects and my tasks), project workspace, administration |
+| `src/components/` | Board, task detail modal, dependency graph, reports, activity, members and settings |
+| `src/components/feedback.jsx` | Confirmation dialogs and toast notifications |
+| `src/lib/graph.js` | Layered graph layout with routed long edges, and reachability |
 | `src/lib/format.js` | Labels, dates, and history text |
 
 The interface hides actions a user cannot perform, but the API checks every permission itself.

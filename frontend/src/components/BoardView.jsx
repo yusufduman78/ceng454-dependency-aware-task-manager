@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api.js'
-import { PRIORITIES, STATUSES } from '../lib/format.js'
+import { PRIORITIES, STATUSES, statusInfo } from '../lib/format.js'
+import { useToast } from './feedback.jsx'
 import { Avatar, DeadlineText, ErrorAlert, PriorityBadge, Spinner } from './ui.jsx'
 
 const EMPTY_FILTERS = { q: '', priority: '', assignee: '', blocked: false, overdue: false }
@@ -58,6 +59,7 @@ export default function BoardView({ project, version, reload, openTask }) {
   const [filters, setFilters] = useState(EMPTY_FILTERS)
   const [error, setError] = useState(null)
   const [dragOver, setDragOver] = useState(null)
+  const toast = useToast()
 
   useEffect(() => {
     let alive = true
@@ -96,6 +98,7 @@ export default function BoardView({ project, version, reload, openTask }) {
     try {
       setError(null)
       await api.updateTask(id, { status })
+      toast(`#${id} moved to ${statusInfo(status).label}`)
       reload()
     } catch (err) {
       setError(err)

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { NavLink, Route, Routes } from 'react-router-dom'
 import { api } from '../api.js'
 import { useAuth } from '../auth.jsx'
+import { useConfirm, useToast } from '../components/feedback.jsx'
 import { Avatar, ErrorAlert, Modal, Spinner, StatCard } from '../components/ui.jsx'
 import { describeHistory, formatDate, formatDateTime } from '../lib/format.js'
 
@@ -53,7 +54,8 @@ function Overview() {
           <ul className="list-group list-group-flush small">
             {data.recent_activity.map((h) => (
               <li key={h.history_id} className="list-group-item">
-                <strong>@{h.changed_by_username || 'unknown'}</strong> {describeHistory(h)} on <em>#{h.task_id} {h.task_title}</em>
+                <strong>@{h.changed_by_username || 'unknown'}</strong>{' '}
+                {h.change_type === 'created' ? 'created' : `${describeHistory(h)} on`} <em>#{h.task_id} {h.task_title}</em>
                 <div className="text-body-tertiary">{h.project_name} · {formatDateTime(h.changed_at)}</div>
               </li>
             ))}
@@ -66,6 +68,8 @@ function Overview() {
 
 function Users() {
   const { user: me, refresh } = useAuth()
+  const confirm = useConfirm()
+  const toast = useToast()
   const [users, setUsers] = useState(null)
   const [error, setError] = useState(null)
   const load = useCallback(() => api.adminUsers().then(setUsers).catch(setError), [])
@@ -74,12 +78,21 @@ function Users() {
   }, [load])
 
   async function setRole(u, role) {
-    if (u.user_id === me.user_id && role !== 'admin' &&
-      !window.confirm('You are removing your own administrator role. Continue?')) return
+    const self = u.user_id === me.user_id
+    const ok = await confirm({
+      title: 'Change role',
+      body: self && role !== 'admin'
+        ? 'You are removing your own administrator role. You will lose access to this page.'
+        : <>Make <strong>{u.full_name}</strong> {role === 'admin' ? 'an administrator' : 'a regular user'}?</>,
+      confirmLabel: 'Change role',
+      danger: role !== 'admin',
+    })
+    if (!ok) return
     setError(null)
     try {
       await api.setRole(u.user_id, role)
-      if (u.user_id === me.user_id) await refresh()
+      toast(`${u.full_name} is now ${role === 'admin' ? 'an administrator' : 'a regular user'}`)
+      if (self) await refresh()
       load()
     } catch (err) {
       setError(err)
@@ -124,6 +137,7 @@ function Ddl() {
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(null)
   const [preview, setPreview] = useState(null)
+  const toast = useToast()
 
   useEffect(() => {
     api.ddl().then(setItems).catch(setError)
@@ -134,6 +148,7 @@ function Ddl() {
     setError(null)
     try {
       setItems(await (o.exists ? api.ddlDrop(o.name) : api.ddlCreate(o.name)))
+      toast(`${o.exists ? 'Dropped' : 'Created'} ${o.kind} ${o.name}`)
     } catch (err) {
       setError(err)
     } finally {

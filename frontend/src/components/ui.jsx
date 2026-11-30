@@ -1,5 +1,5 @@
 // Small shared UI pieces built on Bootstrap classes.
-import { useEffect } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { daysUntil, formatDate, priorityInfo, relativeDeadline, statusInfo } from '../lib/format.js'
 
 export function Spinner({ className = '' }) {
@@ -80,20 +80,38 @@ export function Avatar({ name, size = 26 }) {
   )
 }
 
-export function Modal({ title, onClose, children, footer, size = '' }) {
+// Open modals, innermost last: only the top one reacts to Escape, and each
+// level is stacked above the previous one (task detail -> confirmation).
+const modalStack = []
+
+export function Modal({ title, onClose, children, footer, size = '', centered = false }) {
+  const [id] = useState(() => Symbol('modal'))
+  const [depth] = useState(() => modalStack.length)
+  const onCloseRef = useRef(onClose)
   useEffect(() => {
-    const onKey = (e) => e.key === 'Escape' && onClose()
-    document.addEventListener('keydown', onKey)
+    onCloseRef.current = onClose
+  })
+
+  useEffect(() => {
+    modalStack.push(id)
     document.body.classList.add('modal-open')
+    const onKey = (e) => {
+      if (e.key === 'Escape' && modalStack[modalStack.length - 1] === id) onCloseRef.current()
+    }
+    document.addEventListener('keydown', onKey)
     return () => {
       document.removeEventListener('keydown', onKey)
-      document.body.classList.remove('modal-open')
+      const i = modalStack.indexOf(id)
+      if (i >= 0) modalStack.splice(i, 1)
+      if (modalStack.length === 0) document.body.classList.remove('modal-open')
     }
-  }, [onClose])
+  }, [id])
+
   return (
     <>
-      <div className="modal d-block" tabIndex="-1" role="dialog" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-        <div className={`modal-dialog modal-dialog-scrollable ${size}`}>
+      <div className="modal d-block" tabIndex="-1" role="dialog" aria-modal="true" style={{ zIndex: 1055 + depth * 20 }}
+        onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+        <div className={`modal-dialog modal-dialog-scrollable ${centered ? 'modal-dialog-centered' : ''} ${size}`}>
           <div className="modal-content shadow">
             <div className="modal-header">
               <h5 className="modal-title">{title}</h5>
@@ -104,7 +122,7 @@ export function Modal({ title, onClose, children, footer, size = '' }) {
           </div>
         </div>
       </div>
-      <div className="modal-backdrop show" />
+      <div className="modal-backdrop show" style={{ zIndex: 1050 + depth * 20 }} />
     </>
   )
 }

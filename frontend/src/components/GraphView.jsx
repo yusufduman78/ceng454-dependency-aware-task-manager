@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { downstream, layoutGraph, upstream } from '../lib/graph.js'
+import { downstream, layoutGraph, routePath, upstream } from '../lib/graph.js'
 import { EmptyState } from './ui.jsx'
 
 const NODE_W = 190
@@ -19,7 +19,7 @@ function truncate(s, n = 24) {
 export default function GraphView({ graph, openTask }) {
   const [selected, setSelected] = useState(null)
   const layout = useMemo(
-    () => layoutGraph(graph.nodes, graph.edges, { nodeWidth: NODE_W, colWidth: 250, rowHeight: 84 }),
+    () => layoutGraph(graph.nodes, graph.edges, { nodeWidth: NODE_W, nodeHeight: NODE_H, colWidth: 250, rowHeight: 84 }),
     [graph],
   )
   const related = useMemo(() => {
@@ -67,19 +67,10 @@ export default function GraphView({ graph, openTask }) {
                 <path d="M 0 0 L 10 5 L 0 10 z" fill="context-stroke" />
               </marker>
             </defs>
-            {graph.edges.map((e) => {
-              const a = layout.positions.get(e.source)
-              const b = layout.positions.get(e.target)
-              if (!a || !b) return null
-              const x1 = a.x + NODE_W
-              const y1 = a.y + NODE_H / 2
-              const x2 = b.x - 2
-              const y2 = b.y + NODE_H / 2
-              const mx = (x1 + x2) / 2
-              return (
-                <path key={`${e.source}-${e.target}`} className={`edge ${edgeTone(e)}`}
-                  d={`M ${x1} ${y1} C ${mx} ${y1}, ${mx} ${y2}, ${x2} ${y2}`} markerEnd="url(#arrow)" />
-              )
+            {layout.routes.map((r) => {
+              const d = routePath(r, layout.positions, { nodeWidth: NODE_W, nodeHeight: NODE_H })
+              if (!d) return null
+              return <path key={`${r.source}-${r.target}`} className={`edge ${edgeTone(r)}`} d={d} markerEnd="url(#arrow)" />
             })}
             {graph.nodes.map((n) => {
               const p = layout.positions.get(n.task_id)

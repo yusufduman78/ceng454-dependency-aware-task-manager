@@ -2,8 +2,11 @@ import { useState } from 'react'
 import { useAuth } from '../auth.jsx'
 import { ErrorAlert } from '../components/ui.jsx'
 
+const DEMO_PASSWORD = '1234'
+const TEAM = ['Ahmet Emir Coşkun', 'İshak Bedir Yorgancı', 'Yusuf Duman']
+
 const DEMO_USERS = [
-  ['alice', 'Owner of “CENG454 Course Project”'],
+  ['aec', 'Owner of “CENG454 Course Project”'],
   ['bob', 'Member'],
   ['admin', 'Administrator'],
 ]
@@ -103,14 +106,14 @@ export default function LoginPage() {
             <div className="demo-box mt-4 small">
               <div className="fw-semibold mb-1">
                 <i className="bi bi-info-circle me-1" />
-                Demo accounts (password <code>demo1234</code>)
+                Demo accounts (password <code>{DEMO_PASSWORD}</code>)
               </div>
               {DEMO_USERS.map(([u, desc]) => (
                 <button
                   key={u}
                   type="button"
                   className="btn btn-link btn-sm p-0 me-3"
-                  onClick={() => setForm({ ...form, username: u, password: 'demo1234' })}
+                  onClick={() => setForm({ ...form, username: u, password: DEMO_PASSWORD })}
                   title={desc}
                 >
                   {u}
@@ -118,6 +121,10 @@ export default function LoginPage() {
               ))}
             </div>
           )}
+        </div>
+        <div className="card-footer bg-transparent text-center small text-body-secondary py-3">
+          <div className="fw-semibold">CENG454 Database Applications</div>
+          <div>{TEAM.join(' · ')}</div>
         </div>
       </div>
     </div>

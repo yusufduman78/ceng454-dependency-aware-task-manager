@@ -2,40 +2,51 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api } from '../api.js'
 import { formatDate } from '../lib/format.js'
+import { useConfirm, useToast } from './feedback.jsx'
 import { Avatar, ErrorAlert } from './ui.jsx'
 
 export default function SettingsView({ project, reload }) {
   const navigate = useNavigate()
+  const confirm = useConfirm()
+  const toast = useToast()
   const [error, setError] = useState(null)
+  const [newOwner, setNewOwner] = useState('')
   const [username, setUsername] = useState('')
   const [suggestions, setSuggestions] = useState([])
   const [form, setForm] = useState({ name: project.name, description: project.description })
-  const [saved, setSaved] = useState(false)
+  const [savedProject, setSavedProject] = useState(project)
   const owner = project.is_owner
 
-  useEffect(() => {
+  // When the project reloads with new values, reset the form to them
+  // (state adjusted during render, as recommended over an effect).
+  if (savedProject.name !== project.name || savedProject.description !== project.description) {
+    setSavedProject(project)
     setForm({ name: project.name, description: project.description })
-  }, [project.name, project.description])
+  }
 
+  const query = owner ? username.trim() : ''
   useEffect(() => {
-    if (!owner || username.trim().length < 1) {
-      setSuggestions([])
-      return
-    }
+    if (!query) return
+    let alive = true
     const h = setTimeout(() => {
-      api.searchUsers(username.trim()).then((users) => {
+      api.searchUsers(query).then((users) => {
         const memberIds = new Set(project.members.map((m) => m.user_id))
-        setSuggestions(users.filter((u) => !memberIds.has(u.user_id)).slice(0, 6))
-      }).catch(() => setSuggestions([]))
+        if (alive) setSuggestions(users.filter((u) => !memberIds.has(u.user_id)).slice(0, 6))
+      }).catch(() => alive && setSuggestions([]))
     }, 200)
-    return () => clearTimeout(h)
-  }, [username, owner, project.members])
+    return () => {
+      alive = false
+      clearTimeout(h)
+    }
+  }, [query, project.members])
+  const visibleSuggestions = query ? suggestions : []
 
-  async function run(fn) {
+  async function run(fn, message) {
     setError(null)
     try {
       await fn()
       reload()
+      if (message) toast(message)
       return true
     } catch (err) {
       setError(err)
@@ -44,24 +55,55 @@ export default function SettingsView({ project, reload }) {
   }
 
   async function addMember(name) {
-    if (await run(() => api.addMember(project.project_id, name))) {
+    if (await run(() => api.addMember(project.project_id, name), `${name} added to the project`)) {
       setUsername('')
       setSuggestions([])
     }
   }
 
   async function deleteProject() {
-    const typed = window.prompt(`This permanently deletes "${project.name}" with all of its tasks. Type the project name to confirm:`)
-    if (typed === null) return
-    if (typed.trim() !== project.name) {
-      setError(new Error('The name did not match, so the project was not deleted.'))
-      return
-    }
+    const ok = await confirm({
+      title: 'Delete project',
+      body: (
+        <>
+          This permanently deletes <strong>{project.name}</strong> with all of its tasks, dependencies and history.
+        </>
+      ),
+      confirmLabel: 'Delete project',
+      danger: true,
+      requireText: project.name,
+    })
+    if (!ok) return
     try {
       await api.deleteProject(project.project_id)
+      toast(`Project "${project.name}" deleted`)
       navigate('/')
     } catch (err) {
       setError(err)
+    }
+  }
+
+  async function removeMember(m) {
+    const ok = await confirm({
+      title: 'Remove member',
+      body: <>Remove <strong>{m.full_name}</strong> from the project? Their {m.open_task_count} open task(s) become unassigned.</>,
+      confirmLabel: 'Remove',
+      danger: true,
+    })
+    if (ok) run(() => api.removeMember(project.project_id, m.user_id), `${m.full_name} removed`)
+  }
+
+  async function transfer() {
+    const target = project.members.find((m) => m.user_id === Number(newOwner))
+    if (!target) return
+    const ok = await confirm({
+      title: 'Transfer ownership',
+      body: <>Make <strong>{target.full_name}</strong> the owner of this project? You stay a member but can no longer change settings or membership.</>,
+      confirmLabel: 'Transfer',
+      danger: true,
+    })
+    if (ok && await run(() => api.transferOwner(project.project_id, target.user_id), `${target.full_name} is now the owner`)) {
+      setNewOwner('')
     }
   }
 
@@ -80,9 +122,7 @@ export default function SettingsView({ project, reload }) {
                   <div className="small text-body-secondary">@{m.username} · joined {formatDate(m.joined_at)} · {m.open_task_count} open task(s)</div>
                 </div>
                 {owner && !m.is_owner && (
-                  <button className="btn btn-sm btn-outline-danger"
-                    onClick={() => window.confirm(`Remove ${m.full_name} from the project? Their tasks become unassigned.`) &&
-                      run(() => api.removeMember(project.project_id, m.user_id))}>
+                  <button className="btn btn-sm btn-outline-danger" onClick={() => removeMember(m)}>
                     Remove
                   </button>
                 )}
@@ -98,9 +138,9 @@ export default function SettingsView({ project, reload }) {
                     onChange={(e) => setUsername(e.target.value)} autoComplete="off" />
                   <button className="btn btn-primary" disabled={!username.trim()}><i className="bi bi-person-plus me-1" />Add</button>
                 </div>
-                {suggestions.length > 0 && (
+                {visibleSuggestions.length > 0 && (
                   <div className="list-group position-absolute w-100 shadow-sm z-3 mt-1">
-                    {suggestions.map((u) => (
+                    {visibleSuggestions.map((u) => (
                       <button type="button" key={u.user_id} className="list-group-item list-group-item-action small" onClick={() => addMember(u.username)}>
                         <strong>{u.username}</strong> <span className="text-body-secondary">{u.full_name}</span>
                       </button>
@@ -121,10 +161,7 @@ export default function SettingsView({ project, reload }) {
               <div className="card-body">
                 <form onSubmit={async (e) => {
                   e.preventDefault()
-                  if (await run(() => api.updateProject(project.project_id, form))) {
-                    setSaved(true)
-                    setTimeout(() => setSaved(false), 2000)
-                  }
+                  await run(() => api.updateProject(project.project_id, form), 'Project settings saved')
                 }}>
                   <div className="mb-2">
                     <label className="form-label small" htmlFor="sname">Name</label>
@@ -135,10 +172,26 @@ export default function SettingsView({ project, reload }) {
                     <textarea id="sdesc" className="form-control" rows={3} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
                   </div>
                   <button className="btn btn-primary btn-sm">Save</button>
-                  {saved && <span className="text-success small ms-2"><i className="bi bi-check2" /> Saved</span>}
                 </form>
               </div>
             </div>
+            {project.members.length > 1 && (
+              <div className="card border-0 shadow-sm mb-3">
+                <div className="card-header bg-transparent fw-semibold"><i className="bi bi-person-badge me-2" />Transfer ownership</div>
+                <div className="card-body">
+                  <p className="small text-body-secondary">Give ownership to another member, for example before you leave the team.</p>
+                  <div className="input-group input-group-sm">
+                    <select className="form-select" value={newOwner} onChange={(e) => setNewOwner(e.target.value)} aria-label="New owner">
+                      <option value="">Choose a member…</option>
+                      {project.members.filter((m) => !m.is_owner).map((m) => (
+                        <option key={m.user_id} value={m.user_id}>{m.full_name} (@{m.username})</option>
+                      ))}
+                    </select>
+                    <button className="btn btn-outline-primary" disabled={!newOwner} onClick={transfer}>Transfer</button>
+                  </div>
+                </div>
+              </div>
+            )}
             <div className="card border-danger-subtle shadow-sm">
               <div className="card-body">
                 <div className="fw-semibold text-danger mb-1">Delete project</div>

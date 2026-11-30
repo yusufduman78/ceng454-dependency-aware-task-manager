@@ -6,6 +6,7 @@ import BoardView from '../components/BoardView.jsx'
 import GraphView from '../components/GraphView.jsx'
 import ReportsView from '../components/ReportsView.jsx'
 import SettingsView from '../components/SettingsView.jsx'
+import ActivityView from '../components/ActivityView.jsx'
 import TaskModal from '../components/TaskModal.jsx'
 import TaskFormModal from '../components/TaskFormModal.jsx'
 
@@ -53,6 +54,7 @@ export default function ProjectPage() {
     ['', 'bi-kanban', 'Board'],
     ['graph', 'bi-diagram-3', 'Dependency graph'],
     ['reports', 'bi-bar-chart-line', 'Reports'],
+    ['activity', 'bi-clock-history', 'Activity'],
     ['settings', 'bi-people', project.is_owner ? 'Members & settings' : 'Members'],
   ]
   const ctx = { project, graph, version, reload, openTask }
@@ -72,7 +74,7 @@ export default function ProjectPage() {
         </button>
       </div>
 
-      <ul className="nav nav-underline mb-4">
+      <ul className="nav nav-underline mb-4 flex-nowrap overflow-auto project-tabs">
         {tabs.map(([path, icon, label]) => (
           <li className="nav-item" key={path}>
             <NavLink end className="nav-link" to={`/projects/${projectId}${path ? `/${path}` : ''}`}>
@@ -87,6 +89,7 @@ export default function ProjectPage() {
         <Route index element={<BoardView {...ctx} />} />
         <Route path="graph" element={<GraphView {...ctx} />} />
         <Route path="reports" element={<ReportsView {...ctx} />} />
+        <Route path="activity" element={<ActivityView {...ctx} />} />
         <Route path="settings" element={<SettingsView {...ctx} onProjectChange={setProject} />} />
       </Routes>
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { downstream, layoutGraph, upstream } from './graph.js'
+import { downstream, layoutGraph, routePath, upstream } from './graph.js'
 import { daysUntil, describeHistory, relativeDeadline } from './format.js'
 
 const nodes = [1, 2, 3, 4, 5].map((task_id) => ({ task_id }))
@@ -22,6 +22,23 @@ describe('layoutGraph', () => {
     expect(positions.get(4).layer).toBe(2)
     expect(positions.get(5).layer).toBe(3) // not 1, despite the 1 -> 5 shortcut
     expect(layers.map((l) => l.length)).toEqual([1, 2, 1, 1])
+  })
+
+  it('routes long edges through waypoints in the columns they cross', () => {
+    const { routes, positions } = layoutGraph(nodes, edges)
+    const long = routes.find((r) => r.source === 1 && r.target === 5)
+    expect(long.waypoints).toHaveLength(2)
+    expect(routes.find((r) => r.source === 1 && r.target === 2).waypoints).toHaveLength(0)
+    const d = routePath(long, positions)
+    expect(d.startsWith('M ')).toBe(true)
+    expect(d.match(/ C /g)).toHaveLength(3)
+    expect(d.match(/ L /g)).toHaveLength(2)
+    // Waypoints never share a slot with a real task in the same column.
+    for (const w of long.waypoints) {
+      for (const p of positions.values()) {
+        expect(w.x === p.x + 95 && w.y === p.y + 29).toBe(false)
+      }
+    }
   })
 
   it('handles empty graphs and unconnected tasks', () => {

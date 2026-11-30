@@ -69,6 +69,9 @@ export const api = {
   register: (body) => request('POST', '/api/auth/register', body),
   logout: () => request('POST', '/api/auth/logout'),
   me: () => request('GET', '/api/auth/me'),
+  changePassword: (current_password, new_password) =>
+    request('POST', '/api/auth/password', { current_password, new_password }),
+  myTasks: (includeDone) => request('GET', `/api/me/tasks${qs({ include_done: includeDone || undefined })}`),
 
   projects: () => request('GET', '/api/projects'),
   project: (id) => request('GET', `/api/projects/${id}`),
@@ -77,6 +80,8 @@ export const api = {
   deleteProject: (id) => request('DELETE', `/api/projects/${id}`),
   addMember: (id, username) => request('POST', `/api/projects/${id}/members`, { username }),
   removeMember: (id, userId) => request('DELETE', `/api/projects/${id}/members/${userId}`),
+  transferOwner: (id, userId) => request('POST', `/api/projects/${id}/owner`, { user_id: userId }),
+  activity: (id, limit = 100) => request('GET', `/api/projects/${id}/activity${qs({ limit })}`),
   searchUsers: (q) => request('GET', `/api/users${qs({ q })}`),
 
   tasks: (projectId, filters) => request('GET', `/api/projects/${projectId}/tasks${qs(filters)}`),
