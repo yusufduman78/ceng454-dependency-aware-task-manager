@@ -3,7 +3,7 @@
 - Status — Proposed
 - Date — 2026-12-01
 - Issue — none yet
-- Participants — @ahmetemircoskun
+- Participants — Ahmet Emir Coşkun (@ahmetemircoskun), İshak Bedir Yorgancı, Yusuf Duman (@yusufduman78)
 
 ## Context and options
 
@@ -24,4 +24,7 @@ Prototype 1 needs a working database, API, and interface that the whole team can
 
 - Team members need Docker Desktop. The API can also point at any PostgreSQL 16 with pgAudit through `DATABASE_URL`.
 - The delay-impact analysis assumes each task's deadline was achievable before the delay and propagates the delay along the longest dependency chain using task estimates.
-- Follow-up: draw the ER diagram, decide whether project owners can transfer ownership, and review the predefined views and indexes with the team.
+- Recursive SQL with `UNION` finds the affected part of the graph; longest-path results (delay impact, critical path) and the shortest cycle path are computed over that subgraph in Python. Enumerating every path in SQL was exponential on dense graphs.
+- Status changes follow the dependencies: blocked tasks cannot start, started tasks cannot gain unfinished prerequisites, and finished tasks cannot be reopened while dependents are under way.
+- The API serves the production build of the interface, so the finished product runs as one server next to the database.
+- Follow-up: draw the ER diagram and review the predefined views and indexes with the team.

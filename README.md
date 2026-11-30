@@ -1,22 +1,26 @@
 # Dependency-Aware Project and Task Management System
 
-A web application for the CENG454 Database Applications course. Teams create projects, assign tasks, set priorities and deadlines, and define task prerequisites. The application prevents circular dependencies, shows tasks blocked by incomplete prerequisites, and reports the downstream impact of delays.
+A web application for the CENG454 Database Applications course (Fall 2026–2027). Teams create projects, assign tasks, set priorities and deadlines, and define task prerequisites. The application prevents circular dependencies, shows tasks blocked by incomplete prerequisites, and reports the downstream impact of delays.
 
-**Stage** — Prototype 1. The database, API, and web interface run end to end with demo data. See [Running locally](#running-locally).
+**Team** — Ahmet Emir Coşkun, İshak Bedir Yorgancı, Yusuf Duman
+
+**Stage** — Prototype 1, feature complete. The database, API, and web interface run end to end with demo data. See [Running locally](#running-locally).
 
 ## Technology
 
 - PostgreSQL 16 for relational data and pgAudit for logging selected database operations. The database runs in Docker.
-- Python 3.12, FastAPI, and psycopg 3 for the API. All SQL is written by hand and receives its values as psycopg parameters.
+- Python 3.12, FastAPI, and psycopg 3 for the API. All SQL is written by hand and receives its values as psycopg parameters. No ORM or query builder is used.
 - React, JavaScript, HTML, CSS, and Bootstrap 5 for the web interface (built with Vite).
 
-## Prototype 1 features
+## Features
 
-- Sign in, registration, and the two application roles (`regular` and `admin`) with the [project access rules](docs/project-scope.md#role-based-access-control) enforced by FastAPI on every request.
-- Projects with owners and members. Tasks with status, priority, assignee (members only), deadline, and estimate.
+- Sign in, registration, password change, and the two application roles (`regular` and `admin`) with the [project access rules](docs/project-scope.md#role-based-access-control) enforced by FastAPI on every request.
+- Home page with your projects and the open tasks assigned to you across all projects.
+- Projects with owners and members, ownership transfer, and tasks with status, priority, assignee (members only), deadline, and estimate.
 - Prerequisite links between tasks. Circular links are rejected by a recursive query in the API (which shows the cycle) and by a database trigger.
-- Task board with filters and drag-and-drop status changes. Blocked tasks cannot be started or completed.
-- Dependency graph, task change history, and delay-impact analysis along the longest dependency chain.
+- Status rules that follow the dependencies: a blocked task cannot be started or completed, a started task cannot get an unfinished prerequisite, and a finished task cannot be reopened while tasks that depend on it are under way.
+- Task board with filters and drag-and-drop status changes; task details with direct and transitive prerequisites and dependents.
+- Dependency graph, task change history, project activity feed, and delay-impact analysis along the longest dependency chain.
 - Project reports: progress, team workload, blocked, overdue, and upcoming tasks, and the critical path.
 - Administration: system overview, role management, and predefined reporting views and indexes (`CREATE/DROP VIEW`, `CREATE/DROP INDEX`). pgAudit logs DDL and data changes.
 
@@ -24,30 +28,32 @@ A web application for the CENG454 Database Applications course. Teams create pro
 
 Requirements: [Docker Desktop](https://www.docker.com/products/docker-desktop/), [uv](https://docs.astral.sh/uv/) (installs Python 3.12 if needed), and Node.js 20 or later. Python and JavaScript dependencies are installed inside the project (`backend/.venv`, `frontend/node_modules`).
 
+### Run the application
+
 ```powershell
-# 1. Database (PostgreSQL 16 + pgAudit on localhost:5433)
-docker compose up -d --build
-
-# 2. API on http://127.0.0.1:8000 (interactive docs at /docs)
-cd backend
-uv sync
-uv run uvicorn app.main:app --reload
-
-# 3. Web interface on http://localhost:5173 (in a second terminal)
-cd frontend
-npm install
-npm run dev
+docker compose up -d --build              # PostgreSQL 16 + pgAudit on localhost:5433
+cd frontend; npm install; npm run build; cd ..
+cd backend; uv sync; uv run uvicorn app.main:app
 ```
 
-On its first start the API creates the schema and loads demo data. Demo accounts use the password `demo1234`: `alice` (project owner), `bob`, `carol`, `dave`, and `admin` (administrator).
+Open http://127.0.0.1:8000. The API serves the built interface and the API itself (interactive API docs at `/docs`).
+
+### Develop with live reload
+
+```powershell
+cd backend; uv run uvicorn app.main:app --reload     # terminal 1: API on :8000
+cd frontend; npm run dev                             # terminal 2: interface on http://localhost:5173
+```
+
+On its first start the API creates the schema and loads demo data. Demo accounts use the password `1234`: `aec` (Ahmet Emir Coşkun, owner of the course project), `bob`, `carol`, `dave`, and `admin` (administrator).
 
 To reset the database to the demo data: `uv run python -m app.cli reset-db` in `backend/` (add `--empty` for no demo data).
 
-### Tests
+### Tests and linting
 
 ```powershell
-cd backend; uv run pytest; cd ..    # API tests against the dtm_test database in Docker
-cd frontend; npm test; cd ..        # graph layout and formatting tests
+cd backend; uv run pytest; uv run ruff check app tests; cd ..   # API tests against the dtm_test database in Docker
+cd frontend; npm test; npm run lint; cd ..                      # graph layout and formatting tests, ESLint
 ```
 
 ## Project layout
@@ -68,7 +74,7 @@ cd frontend; npm test; cd ..        # graph layout and formatting tests
 - [x] Implement cycle detection, blocked-task queries, and delay-impact analysis.
 - [x] Build the task board, reports, and administration interface.
 - [x] Verify task change history, pgAudit logging, and administrative DDL operations.
-- [ ] Complete integration, draw the ER diagram, and prepare the course report.
+- [ ] Draw the ER diagram and prepare the course report.
 
 ## Contributing
 
