@@ -1,0 +1,137 @@
+// Small shared UI pieces built on Bootstrap classes.
+import { useEffect } from 'react'
+import { daysUntil, formatDate, priorityInfo, relativeDeadline, statusInfo } from '../lib/format.js'
+
+export function Spinner({ className = '' }) {
+  return (
+    <div className={`d-flex justify-content-center py-4 ${className}`}>
+      <div className="spinner-border text-primary" role="status">
+        <span className="visually-hidden">Loading…</span>
+      </div>
+    </div>
+  )
+}
+
+export function ErrorAlert({ error, onClose }) {
+  if (!error) return null
+  const cycle = error.detail?.cycle
+  return (
+    <div className="alert alert-danger d-flex align-items-start gap-2 py-2" role="alert">
+      <i className="bi bi-exclamation-triangle-fill mt-1" />
+      <div className="flex-grow-1">
+        <div>{error.message || String(error)}</div>
+        {cycle && (
+          <div className="small mt-1">
+            Cycle:{' '}
+            {cycle.map((t, i) => (
+              <span key={i}>
+                {i > 0 && <i className="bi bi-arrow-right mx-1" />}
+                <span className="fw-semibold">#{t.task_id}</span> {t.title}
+              </span>
+            ))}
+          </div>
+        )}
+      </div>
+      {onClose && <button type="button" className="btn-close btn-sm" aria-label="Close" onClick={onClose} />}
+    </div>
+  )
+}
+
+export function StatusBadge({ status }) {
+  const s = statusInfo(status)
+  return (
+    <span className={`badge rounded-pill text-bg-${s.color}`}>
+      <i className={`bi ${s.icon} me-1`} />
+      {s.label}
+    </span>
+  )
+}
+
+export function PriorityBadge({ priority }) {
+  const p = priorityInfo(priority)
+  return <span className={`badge priority-badge priority-${p.value}`}>{p.label}</span>
+}
+
+export function DeadlineText({ deadline, status, className = '' }) {
+  if (!deadline) return <span className={`text-body-tertiary ${className}`}>No deadline</span>
+  const n = daysUntil(deadline)
+  const tone = status === 'done' ? 'text-body-secondary' : n < 0 ? 'text-danger fw-semibold' : n <= 2 ? 'text-warning-emphasis' : 'text-body-secondary'
+  return (
+    <span className={`${tone} ${className}`} title={deadline}>
+      <i className="bi bi-calendar-event me-1" />
+      {status === 'done' ? formatDate(deadline) : relativeDeadline(deadline)}
+    </span>
+  )
+}
+
+export function Avatar({ name, size = 26 }) {
+  if (!name) return null
+  const initials = name.split(/\s+/).map((p) => p[0]).slice(0, 2).join('').toUpperCase()
+  let hash = 0
+  for (const ch of name) hash = (hash * 31 + ch.charCodeAt(0)) % 360
+  return (
+    <span
+      className="avatar"
+      title={name}
+      style={{ width: size, height: size, fontSize: size * 0.42, background: `hsl(${hash} 55% 45%)` }}
+    >
+      {initials}
+    </span>
+  )
+}
+
+export function Modal({ title, onClose, children, footer, size = '' }) {
+  useEffect(() => {
+    const onKey = (e) => e.key === 'Escape' && onClose()
+    document.addEventListener('keydown', onKey)
+    document.body.classList.add('modal-open')
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      document.body.classList.remove('modal-open')
+    }
+  }, [onClose])
+  return (
+    <>
+      <div className="modal d-block" tabIndex="-1" role="dialog" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+        <div className={`modal-dialog modal-dialog-scrollable ${size}`}>
+          <div className="modal-content shadow">
+            <div className="modal-header">
+              <h5 className="modal-title">{title}</h5>
+              <button type="button" className="btn-close" aria-label="Close" onClick={onClose} />
+            </div>
+            <div className="modal-body">{children}</div>
+            {footer && <div className="modal-footer">{footer}</div>}
+          </div>
+        </div>
+      </div>
+      <div className="modal-backdrop show" />
+    </>
+  )
+}
+
+export function StatCard({ label, value, icon, tone = 'primary', hint }) {
+  return (
+    <div className="card stat-card h-100 border-0 shadow-sm">
+      <div className="card-body d-flex align-items-center gap-3">
+        <div className={`stat-icon bg-${tone}-subtle text-${tone}-emphasis`}>
+          <i className={`bi ${icon}`} />
+        </div>
+        <div>
+          <div className="fs-4 fw-semibold lh-1">{value}</div>
+          <div className="small text-body-secondary">{label}</div>
+          {hint && <div className="small text-body-tertiary">{hint}</div>}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export function EmptyState({ icon = 'bi-inbox', title, children }) {
+  return (
+    <div className="text-center text-body-secondary py-5">
+      <i className={`bi ${icon} display-6 d-block mb-2 opacity-50`} />
+      <div className="fw-semibold">{title}</div>
+      {children && <div className="small mt-1">{children}</div>}
+    </div>
+  )
+}

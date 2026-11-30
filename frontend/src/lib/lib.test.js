@@ -1,0 +1,71 @@
+import { describe, expect, it } from 'vitest'
+import { downstream, layoutGraph, upstream } from './graph.js'
+import { daysUntil, describeHistory, relativeDeadline } from './format.js'
+
+const nodes = [1, 2, 3, 4, 5].map((task_id) => ({ task_id }))
+// 1 -> 2 -> 4, 1 -> 3 -> 4, 4 -> 5 ; plus 1 -> 5 shortcut
+const edges = [
+  { source: 1, target: 2 },
+  { source: 1, target: 3 },
+  { source: 2, target: 4 },
+  { source: 3, target: 4 },
+  { source: 4, target: 5 },
+  { source: 1, target: 5 },
+]
+
+describe('layoutGraph', () => {
+  it('places each task after its longest prerequisite chain', () => {
+    const { positions, layers } = layoutGraph(nodes, edges)
+    expect(positions.get(1).layer).toBe(0)
+    expect(positions.get(2).layer).toBe(1)
+    expect(positions.get(3).layer).toBe(1)
+    expect(positions.get(4).layer).toBe(2)
+    expect(positions.get(5).layer).toBe(3) // not 1, despite the 1 -> 5 shortcut
+    expect(layers.map((l) => l.length)).toEqual([1, 2, 1, 1])
+  })
+
+  it('handles empty graphs and unconnected tasks', () => {
+    expect(layoutGraph([], []).positions.size).toBe(0)
+    const { positions } = layoutGraph([{ task_id: 9 }, { task_id: 8 }], [])
+    expect(positions.get(9).layer).toBe(0)
+    expect(positions.get(8).layer).toBe(0)
+  })
+
+  it('ignores edges to unknown nodes', () => {
+    const { positions } = layoutGraph([{ task_id: 1 }], [{ source: 1, target: 42 }])
+    expect(positions.size).toBe(1)
+  })
+})
+
+describe('reachability', () => {
+  it('finds transitive dependents and prerequisites', () => {
+    expect([...downstream(2, edges)].sort()).toEqual([4, 5])
+    expect([...upstream(4, edges)].sort()).toEqual([1, 2, 3])
+    expect(downstream(5, edges).size).toBe(0)
+  })
+})
+
+describe('dates', () => {
+  const today = new Date(2026, 11, 1)
+  it('counts calendar days without time-zone drift', () => {
+    expect(daysUntil('2026-12-01', today)).toBe(0)
+    expect(daysUntil('2026-12-04', today)).toBe(3)
+    expect(daysUntil('2026-11-28', today)).toBe(-3)
+    expect(daysUntil(null, today)).toBeNull()
+  })
+  it('describes deadlines', () => {
+    expect(relativeDeadline('2026-12-02', today)).toBe('Due tomorrow')
+    expect(relativeDeadline('2026-11-29', today)).toBe('2 days overdue')
+    expect(relativeDeadline(null, today)).toBe('No deadline')
+  })
+})
+
+describe('describeHistory', () => {
+  it('renders readable change entries', () => {
+    expect(describeHistory({ change_type: 'updated', field_name: 'status', old_value: 'todo', new_value: 'done' }))
+      .toBe('changed status from To do to Done')
+    expect(describeHistory({ change_type: 'updated', field_name: 'assignee', old_value: 'bob', new_value: null }))
+      .toBe('changed assignee from bob to none')
+    expect(describeHistory({ change_type: 'dependency_added', new_value: '#4' })).toBe('added prerequisite #4')
+  })
+})

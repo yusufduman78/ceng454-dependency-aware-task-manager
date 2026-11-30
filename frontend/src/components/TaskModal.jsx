@@ -1,0 +1,309 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { api } from '../api.js'
+import { describeHistory, formatDate, formatDateTime, PRIORITIES, STATUSES } from '../lib/format.js'
+import { downstream } from '../lib/graph.js'
+import { Avatar, DeadlineText, ErrorAlert, Modal, PriorityBadge, Spinner, StatusBadge } from './ui.jsx'
+
+function TaskLink({ task, onOpen, children }) {
+  return (
+    <li className="list-group-item d-flex align-items-center gap-2 py-2">
+      <i className={`bi ${task.status === 'done' ? 'bi-check-circle-fill text-success' : task.is_blocked ? 'bi-lock-fill text-danger' : 'bi-circle text-body-tertiary'}`} />
+      <button type="button" className="btn btn-link p-0 text-start text-decoration-none flex-grow-1" onClick={() => onOpen(task.task_id)}>
+        <span className="text-body-tertiary small me-1">#{task.task_id}</span>
+        {task.title}
+      </button>
+      <StatusBadge status={task.status} />
+      {children}
+    </li>
+  )
+}
+
+function ImpactPanel({ task }) {
+  const [delay, setDelay] = useState(Math.max(task.days_overdue || 0, 3))
+  const [result, setResult] = useState(null)
+  const [error, setError] = useState(null)
+  const [busy, setBusy] = useState(false)
+
+  async function run(e) {
+    e?.preventDefault()
+    setBusy(true)
+    setError(null)
+    try {
+      setResult(await api.impact(task.task_id, delay))
+    } catch (err) {
+      setError(err)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const missed = result?.affected.filter((a) => a.misses_deadline) || []
+  return (
+    <div>
+      <p className="small text-body-secondary mb-2">
+        What happens downstream if this task finishes late? Dependent tasks inherit the delay along the longest chain of prerequisites.
+      </p>
+      <form className="d-flex align-items-center gap-2 mb-3" onSubmit={run}>
+        <label htmlFor="delay" className="small text-nowrap">
+          If it finishes{!task.deadline && ' (no deadline: counted from today)'}
+        </label>
+        <input id="delay" type="number" min={0} max={365} className="form-control form-control-sm" style={{ width: 80 }}
+          value={delay} onChange={(e) => setDelay(Number(e.target.value))} />
+        <span className="small text-nowrap">days late</span>
+        <button className="btn btn-sm btn-outline-primary" disabled={busy}>
+          <i className="bi bi-lightning-charge me-1" />Analyze impact
+        </button>
+      </form>
+      <ErrorAlert error={error} />
+      {result && result.affected.length === 0 && (
+        <div className="alert alert-success py-2 small mb-0"><i className="bi bi-check2-circle me-1" />No unfinished task depends on this one.</div>
+      )}
+      {result && result.affected.length > 0 && (
+        <>
+          <div className={`alert py-2 small ${missed.length ? 'alert-warning' : 'alert-info'}`}>
+            {result.affected.length} downstream task(s) affected; {missed.length} would miss the deadline.
+          </div>
+          <div className="table-responsive">
+            <table className="table table-sm align-middle small mb-0">
+              <thead>
+                <tr><th>Task</th><th>Depth</th><th>Deadline</th><th>Projected finish</th><th>Slip</th></tr>
+              </thead>
+              <tbody>
+                {result.affected.map((a) => (
+                  <tr key={a.task_id} className={a.misses_deadline ? 'table-danger' : ''}>
+                    <td><span className="text-body-tertiary">#{a.task_id}</span> {a.title}</td>
+                    <td>{a.depth}</td>
+                    <td>{formatDate(a.deadline)}</td>
+                    <td>{formatDate(a.projected_finish)}</td>
+                    <td>{a.slip_days === null ? '—' : a.slip_days > 0 ? <strong className="text-danger">+{a.slip_days}d</strong> : <span className="text-success">on time</span>}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+    </div>
+  )
+}
+
+export default function TaskModal({ taskId, project, graph, onClose, onChanged, onOpenTask }) {
+  const [task, setTask] = useState(null)
+  const [form, setForm] = useState(null)
+  const [error, setError] = useState(null)
+  const [tab, setTab] = useState('deps')
+  const [newPrereq, setNewPrereq] = useState('')
+  const [saving, setSaving] = useState(false)
+
+  const load = useCallback(() => {
+    return api.task(taskId).then((t) => {
+      setTask(t)
+      setForm({
+        title: t.title, description: t.description, priority: t.priority,
+        assignee_id: t.assignee_id ?? '', deadline: t.deadline ?? '', estimated_days: t.estimated_days,
+      })
+    })
+  }, [taskId])
+
+  useEffect(() => {
+    load().catch(setError)
+  }, [load])
+
+  // Tasks that would create a cycle if chosen as prerequisite: this task and everything downstream of it.
+  const forbidden = useMemo(() => {
+    const s = downstream(taskId, graph.edges)
+    s.add(taskId)
+    return s
+  }, [taskId, graph.edges])
+
+  async function act(fn) {
+    setError(null)
+    try {
+      await fn()
+      await load()
+      onChanged()
+    } catch (err) {
+      setError(err)
+    }
+  }
+
+  async function save(e) {
+    e.preventDefault()
+    setSaving(true)
+    await act(() =>
+      api.updateTask(taskId, {
+        ...form,
+        assignee_id: form.assignee_id === '' ? null : Number(form.assignee_id),
+        deadline: form.deadline || null,
+        estimated_days: Number(form.estimated_days),
+      }),
+    )
+    setSaving(false)
+  }
+
+  async function remove() {
+    if (!window.confirm(`Delete task #${taskId} "${task.title}"? Its dependency links will be removed too.`)) return
+    try {
+      await api.deleteTask(taskId)
+      onChanged()
+      onClose()
+    } catch (err) {
+      setError(err)
+    }
+  }
+
+  const set = (k) => (e) => setForm({ ...form, [k]: e.target.value })
+  const existing = new Set(task?.prerequisites.map((p) => p.task_id))
+  const candidates = graph.nodes.filter((n) => !existing.has(n.task_id) && n.task_id !== taskId)
+
+  return (
+    <Modal title={task ? <span><span className="text-body-tertiary me-2">#{task.task_id}</span>{task.title}</span> : 'Task'} onClose={onClose} size="modal-xl">
+      <ErrorAlert error={error} onClose={() => setError(null)} />
+      {!task ? (
+        <Spinner />
+      ) : (
+        <div className="row g-4">
+          <div className="col-lg-5">
+            <div className="d-flex flex-wrap gap-2 align-items-center mb-3">
+              <StatusBadge status={task.status} />
+              <PriorityBadge priority={task.priority} />
+              <DeadlineText deadline={task.deadline} status={task.status} className="small" />
+            </div>
+            {task.is_blocked && (
+              <div className="alert alert-danger py-2 small">
+                <i className="bi bi-lock-fill me-1" />
+                Blocked: {task.open_prerequisite_count} prerequisite(s) are not done yet. It cannot be started or completed.
+              </div>
+            )}
+            <div className="btn-group w-100 mb-3" role="group" aria-label="Change status">
+              {STATUSES.map((s) => (
+                <button key={s.value} type="button"
+                  className={`btn btn-sm ${task.status === s.value ? `btn-${s.color}` : `btn-outline-${s.color}`}`}
+                  disabled={task.status === s.value || (task.is_blocked && s.value !== 'todo')}
+                  onClick={() => act(() => api.updateTask(taskId, { status: s.value }))}>
+                  <i className={`bi ${s.icon} me-1`} />{s.label}
+                </button>
+              ))}
+            </div>
+            <form onSubmit={save}>
+              <div className="mb-2">
+                <label className="form-label small mb-1" htmlFor="et">Title</label>
+                <input id="et" className="form-control form-control-sm" required maxLength={200} value={form.title} onChange={set('title')} />
+              </div>
+              <div className="mb-2">
+                <label className="form-label small mb-1" htmlFor="ed">Description</label>
+                <textarea id="ed" className="form-control form-control-sm" rows={3} value={form.description} onChange={set('description')} />
+              </div>
+              <div className="row g-2 mb-3">
+                <div className="col-6">
+                  <label className="form-label small mb-1" htmlFor="ep">Priority</label>
+                  <select id="ep" className="form-select form-select-sm" value={form.priority} onChange={set('priority')}>
+                    {PRIORITIES.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
+                  </select>
+                </div>
+                <div className="col-6">
+                  <label className="form-label small mb-1" htmlFor="ea">Assignee</label>
+                  <select id="ea" className="form-select form-select-sm" value={form.assignee_id} onChange={set('assignee_id')}>
+                    <option value="">Unassigned</option>
+                    {project.members.map((m) => <option key={m.user_id} value={m.user_id}>{m.full_name}</option>)}
+                  </select>
+                </div>
+                <div className="col-6">
+                  <label className="form-label small mb-1" htmlFor="edl">Deadline</label>
+                  <input id="edl" type="date" className="form-control form-control-sm" value={form.deadline} onChange={set('deadline')} />
+                </div>
+                <div className="col-6">
+                  <label className="form-label small mb-1" htmlFor="ee">Estimate (days)</label>
+                  <input id="ee" type="number" min={1} max={365} required className="form-control form-control-sm" value={form.estimated_days} onChange={set('estimated_days')} />
+                </div>
+              </div>
+              <div className="d-flex justify-content-between">
+                <button type="button" className="btn btn-sm btn-outline-danger" onClick={remove}>
+                  <i className="bi bi-trash me-1" />Delete
+                </button>
+                <button className="btn btn-sm btn-primary" disabled={saving}>
+                  <i className="bi bi-check2 me-1" />Save changes
+                </button>
+              </div>
+            </form>
+            <div className="small text-body-tertiary mt-3">
+              Created {formatDateTime(task.created_at)} · updated {formatDateTime(task.updated_at)}
+              {task.completed_at && <> · completed {formatDateTime(task.completed_at)}</>}
+            </div>
+          </div>
+
+          <div className="col-lg-7">
+            <ul className="nav nav-tabs mb-3">
+              {[
+                ['deps', 'bi-diagram-3', 'Dependencies'],
+                ['impact', 'bi-lightning-charge', 'Delay impact'],
+                ['history', 'bi-clock-history', `History (${task.history.length})`],
+              ].map(([k, icon, label]) => (
+                <li className="nav-item" key={k}>
+                  <button type="button" className={`nav-link ${tab === k ? 'active' : ''}`} onClick={() => setTab(k)}>
+                    <i className={`bi ${icon} me-1`} />{label}
+                  </button>
+                </li>
+              ))}
+            </ul>
+
+            {tab === 'deps' && (
+              <>
+                <h6 className="small text-uppercase text-body-secondary fw-semibold">Prerequisites ({task.prerequisites.length})</h6>
+                <ul className="list-group list-group-flush mb-2">
+                  {task.prerequisites.map((p) => (
+                    <TaskLink key={p.task_id} task={p} onOpen={onOpenTask}>
+                      <button type="button" className="btn btn-sm btn-link text-danger p-0" title="Remove dependency"
+                        onClick={() => act(() => api.removeDependency(taskId, p.task_id))}>
+                        <i className="bi bi-x-lg" />
+                      </button>
+                    </TaskLink>
+                  ))}
+                  {task.prerequisites.length === 0 && <li className="list-group-item small text-body-tertiary">None. This task can start any time.</li>}
+                </ul>
+                <form className="d-flex gap-2 mb-4" onSubmit={(e) => {
+                  e.preventDefault()
+                  if (newPrereq) act(() => api.addDependency(taskId, Number(newPrereq))).then(() => setNewPrereq(''))
+                }}>
+                  <select className="form-select form-select-sm" value={newPrereq} onChange={(e) => setNewPrereq(e.target.value)} aria-label="Add prerequisite">
+                    <option value="">Add a prerequisite…</option>
+                    {candidates.map((n) => (
+                      <option key={n.task_id} value={n.task_id}>
+                        #{n.task_id} {n.title}{forbidden.has(n.task_id) ? ' (depends on this task: creates a cycle)' : ''}
+                      </option>
+                    ))}
+                  </select>
+                  <button className="btn btn-sm btn-outline-primary text-nowrap" disabled={!newPrereq}>
+                    <i className="bi bi-link-45deg me-1" />Link
+                  </button>
+                </form>
+
+                <h6 className="small text-uppercase text-body-secondary fw-semibold">Waiting on this task ({task.dependents.length})</h6>
+                <ul className="list-group list-group-flush">
+                  {task.dependents.map((d) => <TaskLink key={d.task_id} task={d} onOpen={onOpenTask} />)}
+                  {task.dependents.length === 0 && <li className="list-group-item small text-body-tertiary">No task depends on this one.</li>}
+                </ul>
+              </>
+            )}
+
+            {tab === 'impact' && <ImpactPanel task={task} />}
+
+            {tab === 'history' && (
+              <ul className="list-unstyled timeline mb-0">
+                {task.history.map((h) => (
+                  <li key={h.history_id} className="d-flex gap-2 mb-2 small">
+                    <Avatar name={h.changed_by_name || '?'} size={22} />
+                    <div>
+                      <span className="fw-semibold">{h.changed_by_name || 'Someone'}</span> {describeHistory(h)}
+                      <div className="text-body-tertiary">{formatDateTime(h.changed_at)}</div>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+      )}
+    </Modal>
+  )
+}
