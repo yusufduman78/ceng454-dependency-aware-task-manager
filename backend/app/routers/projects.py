@@ -3,7 +3,7 @@ from __future__ import annotations
 from fastapi import APIRouter, HTTPException, Query, status
 
 from ..deps import DB, CurrentUser, project_access
-from ..schemas import MemberIn, ProjectIn, ProjectPatch
+from ..schemas import MemberIn, OwnerTransferIn, ProjectIn, ProjectPatch
 
 router = APIRouter(prefix="/api", tags=["projects"])
 
@@ -126,6 +126,24 @@ def delete_project(project_id: int, user: CurrentUser, db: DB) -> None:
     with db.tx() as conn:
         project_access(conn, project_id, user, owner=True)
         conn.execute("DELETE FROM project WHERE project_id = %s", (project_id,))
+
+
+@router.post("/projects/{project_id}/owner")
+def transfer_ownership(project_id: int, body: OwnerTransferIn, user: CurrentUser, db: DB) -> dict:
+    with db.tx() as conn:
+        project_access(conn, project_id, user, owner=True, lock=True)
+        member = conn.execute(
+            "SELECT 1 FROM project_member WHERE project_id = %s AND user_id = %s",
+            (project_id, body.user_id),
+        ).fetchone()
+        if member is None:
+            raise HTTPException(
+                status.HTTP_400_BAD_REQUEST, "Ownership can only be given to a project member"
+            )
+        conn.execute(
+            "UPDATE project SET owner_id = %s WHERE project_id = %s", (body.user_id, project_id)
+        )
+    return get_project(project_id, user, db)
 
 
 @router.post("/projects/{project_id}/members", status_code=status.HTTP_201_CREATED)

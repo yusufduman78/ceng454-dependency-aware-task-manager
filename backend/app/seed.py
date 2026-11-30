@@ -11,11 +11,11 @@ import psycopg
 
 from .security import hash_password
 
-DEMO_PASSWORD = "demo1234"
+DEMO_PASSWORD = "1234"
 
 USERS = [
     ("admin", "Ada Admin", "admin"),
-    ("alice", "Alice Archer", "regular"),
+    ("aec", "Ahmet Emir Coşkun", "regular"),
     ("bob", "Bob Builder", "regular"),
     ("carol", "Carol Chen", "regular"),
     ("dave", "Dave Diaz", "regular"),
@@ -23,23 +23,23 @@ USERS = [
 
 # (key, title, status, priority, assignee, deadline offset in days, estimate, prerequisites)
 WEBSITE_TASKS = [
-    ("req", "Collect requirements", "done", "high", "alice", -20, 3, []),
+    ("req", "Collect requirements", "done", "high", "aec", -20, 3, []),
     ("er", "Design ER diagram", "done", "high", "bob", -14, 4, ["req"]),
     ("schema", "Write PostgreSQL schema", "in_progress", "critical", "bob", -2, 3, ["er"]),
     ("api", "Implement REST API", "todo", "high", "carol", 6, 5, ["schema"]),
-    ("auth", "Add role-based access control", "todo", "high", "alice", 8, 3, ["api"]),
+    ("auth", "Add role-based access control", "todo", "high", "aec", 8, 3, ["api"]),
     ("ui", "Build task board UI", "in_progress", "medium", "carol", 10, 6, ["req"]),
-    ("reports", "Progress and workload reports", "todo", "medium", "alice", 14, 4, ["api", "ui"]),
+    ("reports", "Progress and workload reports", "todo", "medium", "aec", 14, 4, ["api", "ui"]),
     ("audit", "Configure pgAudit logging", "todo", "low", "bob", 4, 1, ["schema"]),
     ("test", "Integration testing", "todo", "high", None, 18, 4, ["auth", "reports", "audit"]),
-    ("report", "Write course report", "todo", "medium", "alice", 21, 3, ["test"]),
+    ("report", "Write course report", "todo", "medium", "aec", 21, 3, ["test"]),
 ]
 
 MOBILE_TASKS = [
     ("wire", "Wireframes", "done", "medium", "dave", -10, 2, []),
     ("proto", "Clickable prototype", "in_progress", "high", "dave", -1, 3, ["wire"]),
     ("usab", "Usability test with 5 users", "todo", "high", "carol", 5, 2, ["proto"]),
-    ("fix", "Apply usability fixes", "todo", "medium", "dave", 9, 3, ["usab"]),
+    ("fix", "Apply usability fixes", "todo", "medium", "aec", 9, 3, ["usab"]),
 ]
 
 
@@ -59,12 +59,12 @@ def seed(conn: psycopg.Connection) -> None:
     _project(
         conn, ids, "CENG454 Course Project",
         "Dependency-aware task manager built for the Database Applications course.",
-        owner="alice", members=["bob", "carol", "admin"], tasks=WEBSITE_TASKS,
+        owner="aec", members=["bob", "carol", "admin"], tasks=WEBSITE_TASKS,
     )
     _project(
         conn, ids, "Mobile App Redesign",
         "Redesign of the companion mobile app.",
-        owner="dave", members=["carol"], tasks=MOBILE_TASKS,
+        owner="dave", members=["carol", "aec"], tasks=MOBILE_TASKS,
     )
 
 

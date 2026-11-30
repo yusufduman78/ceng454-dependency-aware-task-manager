@@ -108,12 +108,11 @@ def test_database_trigger_rejects_cycles(api, db):
     api.depend(alice, b["task_id"], a["task_id"])
     import psycopg
     import pytest
-    with pytest.raises(psycopg.errors.CheckViolation):
-        with db.tx() as conn:
-            conn.execute(
-                "INSERT INTO task_dependency (project_id, task_id, depends_on_task_id) VALUES (%s, %s, %s)",
-                (pid, a["task_id"], b["task_id"]),
-            )
+    with pytest.raises(psycopg.errors.CheckViolation), db.tx() as conn:
+        conn.execute(
+            "INSERT INTO task_dependency (project_id, task_id, depends_on_task_id) VALUES (%s, %s, %s)",
+            (pid, a["task_id"], b["task_id"]),
+        )
 
 
 def test_cross_project_dependency_rejected(api):
@@ -139,7 +138,8 @@ def test_filters(api, today):
     yesterday = str(today - timedelta(days=1))
     api.task(alice, pid, "Overdue one", deadline=yesterday, assignee_id=bob["user_id"])
     api.task(alice, pid, "Fine", priority="low")
-    tasks = lambda qs: [t["title"] for t in api.call(alice, "GET", f"/api/projects/{pid}/tasks?{qs}").json()]
+    def tasks(qs):
+        return [t["title"] for t in api.call(alice, "GET", f"/api/projects/{pid}/tasks?{qs}").json()]
     assert tasks("overdue=true") == ["Overdue one"]
     assert tasks(f"assignee_id={bob['user_id']}") == ["Overdue one"]
     assert tasks("unassigned=true") == ["Fine"]
@@ -150,11 +150,12 @@ def test_filters(api, today):
 
 def test_delay_impact(api, today):
     alice, _, pid = _setup(api)
-    d = lambda n: str(today + timedelta(days=n))
+    def d(n):
+        return str(today + timedelta(days=n))
     a = api.task(alice, pid, "A", deadline=d(2), estimated_days=2)
     b = api.task(alice, pid, "B", deadline=d(5), estimated_days=3, depends_on=[a["task_id"]])
     c = api.task(alice, pid, "C", deadline=d(20), estimated_days=1, depends_on=[b["task_id"]])
-    e = api.task(alice, pid, "E", deadline=d(6), estimated_days=1, depends_on=[a["task_id"], c["task_id"]])
+    api.task(alice, pid, "E", deadline=d(6), estimated_days=1, depends_on=[a["task_id"], c["task_id"]])
     done = api.task(alice, pid, "Done", estimated_days=1)
     api.call(alice, "PATCH", f"/api/tasks/{done['task_id']}", json={"status": "done"})
 

@@ -18,7 +18,7 @@ TASK_SELECT = """
         SELECT t.task_id, t.project_id, t.title, t.description, t.status, t.priority,
                t.assignee_id, a.username AS assignee_username, a.full_name AS assignee_name,
                t.deadline, t.estimated_days, t.created_at, t.updated_at, t.completed_at,
-               t.created_by,
+               t.created_by, pr.name AS project_name,
                (SELECT count(*) FROM task_dependency d WHERE d.task_id = t.task_id)
                    AS prerequisite_count,
                (SELECT count(*) FROM task_dependency d
@@ -27,10 +27,11 @@ TASK_SELECT = """
                    AS open_prerequisite_count,
                (SELECT count(*) FROM task_dependency d WHERE d.depends_on_task_id = t.task_id)
                    AS dependent_count,
-               (t.status <> 'done' AND t.deadline < current_date) AS is_overdue,
+               COALESCE(t.status <> 'done' AND t.deadline < current_date, false) AS is_overdue,
                CASE WHEN t.status <> 'done' AND t.deadline < current_date
                     THEN current_date - t.deadline ELSE 0 END AS days_overdue
         FROM task t
+        JOIN project pr ON pr.project_id = t.project_id
         LEFT JOIN app_user a ON a.user_id = t.assignee_id
     ) x
 """
@@ -186,6 +187,9 @@ def get_task(task_id: int, user: CurrentUser, db: DB) -> dict:
             """,
             (task_id,),
         ).fetchall()
+        # Transitive prerequisites and dependents (recursive queries).
+        task["all_prerequisites"] = dep_service.chain(conn, task_id, "up")
+        task["all_dependents"] = dep_service.chain(conn, task_id, "down")
         return task
 
 
@@ -194,7 +198,8 @@ def update_task(task_id: int, body: TaskPatch, user: CurrentUser, db: DB) -> dic
     changes = body.model_dump(exclude_unset=True)
     with db.tx() as conn:
         project_id = task_project_id(conn, task_id)
-        project_access(conn, project_id, user)
+        # Status changes depend on neighbouring tasks' status: serialize them per project.
+        project_access(conn, project_id, user, lock="status" in changes)
         current = conn.execute(
             "SELECT * FROM task WHERE task_id = %s FOR UPDATE", (task_id,)
         ).fetchone()
@@ -224,7 +229,27 @@ def update_task(task_id: int, body: TaskPatch, user: CurrentUser, db: DB) -> dic
                     f"This task is blocked by unfinished prerequisites: {names}",
                 )
 
-        changed = {k: v for k, v in changes.items() if current[k] != v}
+        # Reopening a finished task would leave already-started dependents
+        # running on an unfinished prerequisite.
+        if current["status"] == "done" and new_status not in (None, "done"):
+            started = conn.execute(
+                """
+                SELECT t.task_id, t.title
+                FROM task_dependency d JOIN task t ON t.task_id = d.task_id
+                WHERE d.depends_on_task_id = %s AND t.status <> 'todo'
+                ORDER BY t.task_id
+                """,
+                (task_id,),
+            ).fetchall()
+            if started:
+                names = ", ".join(f"#{t['task_id']} {t['title']}" for t in started)
+                raise HTTPException(
+                    status.HTTP_409_CONFLICT,
+                    f"Cannot reopen this task: dependent tasks have already started ({names}). "
+                    "Move them back to To do first.",
+                )
+
+        changed ={k: v for k, v in changes.items() if current[k] != v}
         if not changed:
             return fetch_task(conn, task_id)
 
@@ -276,7 +301,19 @@ def update_task(task_id: int, body: TaskPatch, user: CurrentUser, db: DB) -> dic
 def delete_task(task_id: int, user: CurrentUser, db: DB) -> None:
     with db.tx() as conn:
         project_id = task_project_id(conn, task_id)
-        project_access(conn, project_id, user)
+        project_access(conn, project_id, user, lock=True)
+        # The links disappear with the task (ON DELETE CASCADE); keep a trace
+        # of that in each dependent task's history.
+        conn.execute(
+            """
+            INSERT INTO task_history (task_id, changed_by, change_type, field_name, old_value)
+            SELECT d.task_id, %s, 'dependency_removed', 'prerequisite',
+                   '#' || t.task_id || ' ' || t.title || ' (deleted)'
+            FROM task_dependency d JOIN task t ON t.task_id = d.depends_on_task_id
+            WHERE d.depends_on_task_id = %s
+            """,
+            (user["user_id"], task_id),
+        )
         conn.execute("DELETE FROM task WHERE task_id = %s", (task_id,))
 
 
@@ -296,16 +333,17 @@ def remove_dependency(task_id: int, depends_on_task_id: int, user: CurrentUser, 
         project_access(conn, project_id, user, lock=True)
         removed = conn.execute(
             """
-            DELETE FROM task_dependency
-            WHERE task_id = %s AND depends_on_task_id = %s
-            RETURNING depends_on_task_id
+            DELETE FROM task_dependency d
+            USING task p
+            WHERE d.task_id = %s AND d.depends_on_task_id = %s AND p.task_id = d.depends_on_task_id
+            RETURNING p.title
             """,
             (task_id, depends_on_task_id),
         ).fetchone()
         if removed is None:
             raise HTTPException(status.HTTP_404_NOT_FOUND, "Dependency not found")
         _history(conn, task_id, user["user_id"], "dependency_removed", "prerequisite",
-                 f"#{depends_on_task_id}", None)
+                 f"#{depends_on_task_id} {removed['title']}", None)
         return fetch_task(conn, task_id)
 
 
@@ -327,3 +365,38 @@ def delay_impact(
             "delay_days": delay_days,
             "affected": dep_service.delay_impact(conn, task_id, delay_days),
         }
+
+
+@router.get("/me/tasks")
+def my_tasks(user: CurrentUser, db: DB, include_done: bool = False) -> list[dict]:
+    """Tasks assigned to the signed-in user across all of their projects."""
+    sql = (
+        TASK_SELECT
+        + " WHERE x.assignee_id = %s"
+        + ("" if include_done else " AND x.status <> 'done'")
+        + f" ORDER BY x.is_overdue DESC, x.deadline NULLS LAST, {PRIORITY_ORDER}, x.task_id"
+    )
+    with db.tx() as conn:
+        return [_with_flags(r) for r in conn.execute(sql, (user["user_id"],)).fetchall()]
+
+
+@router.get("/projects/{project_id}/activity")
+def project_activity(
+    project_id: int, user: CurrentUser, db: DB, limit: int = Query(default=50, ge=1, le=200)
+) -> list[dict]:
+    with db.tx() as conn:
+        project_access(conn, project_id, user)
+        return conn.execute(
+            """
+            SELECT h.history_id, h.change_type, h.field_name, h.old_value, h.new_value,
+                   h.changed_at, t.task_id, t.title AS task_title,
+                   u.username AS changed_by_username, u.full_name AS changed_by_name
+            FROM task_history h
+            JOIN task t ON t.task_id = h.task_id
+            LEFT JOIN app_user u ON u.user_id = h.changed_by
+            WHERE t.project_id = %s
+            ORDER BY h.changed_at DESC, h.history_id DESC
+            LIMIT %s
+            """,
+            (project_id, limit),
+        ).fetchall()

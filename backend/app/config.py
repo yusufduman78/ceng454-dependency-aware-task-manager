@@ -41,6 +41,8 @@ class Settings:
     cors_origins: tuple[str, ...]
     schema_path: Path
     timezone: str
+    # Built web interface (npm run build). Served by the API when it exists.
+    frontend_dist: Path
 
 
 def get_settings() -> Settings:
@@ -62,5 +64,8 @@ def get_settings() -> Settings:
         timezone=os.environ.get("APP_TIMEZONE", "Europe/Istanbul"),
         schema_path=Path(
             os.environ.get("SCHEMA_PATH", str(REPO_DIR / "database" / "schema.sql"))
+        ),
+        frontend_dist=Path(
+            os.environ.get("FRONTEND_DIST", str(REPO_DIR / "frontend" / "dist"))
         ),
     )

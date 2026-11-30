@@ -7,7 +7,7 @@ from fastapi import APIRouter, HTTPException, status
 
 from ..config import get_settings
 from ..deps import DB, CurrentUser
-from ..schemas import LoginIn, RegisterIn
+from ..schemas import LoginIn, PasswordChangeIn, RegisterIn
 from ..security import hash_password, new_session_token, verify_password
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
@@ -79,3 +79,22 @@ def logout(user: CurrentUser, db: DB) -> None:
 @router.get("/me")
 def me(user: CurrentUser) -> dict:
     return _public(user)
+
+
+@router.post("/password", status_code=status.HTTP_204_NO_CONTENT)
+def change_password(body: PasswordChangeIn, user: CurrentUser, db: DB) -> None:
+    with db.tx() as conn:
+        row = conn.execute(
+            "SELECT password_hash FROM app_user WHERE user_id = %s FOR UPDATE", (user["user_id"],)
+        ).fetchone()
+        if not verify_password(body.current_password, row["password_hash"]):
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "The current password is wrong")
+        conn.execute(
+            "UPDATE app_user SET password_hash = %s WHERE user_id = %s",
+            (hash_password(body.new_password), user["user_id"]),
+        )
+        # Sign out every other session of this user.
+        conn.execute(
+            "DELETE FROM auth_session WHERE user_id = %s AND token <> %s",
+            (user["user_id"], user["token"]),
+        )

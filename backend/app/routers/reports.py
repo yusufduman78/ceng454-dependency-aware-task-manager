@@ -3,6 +3,7 @@ from __future__ import annotations
 from fastapi import APIRouter
 
 from ..deps import DB, CurrentUser, project_access
+from ..services import dependencies as dep_service
 
 router = APIRouter(prefix="/api/projects/{project_id}", tags=["reports"])
 
@@ -76,57 +77,17 @@ _UPCOMING_SQL = """
     ORDER BY t.deadline, t.task_id
 """
 
-# Longest chain of unfinished work (sum of estimates) through the dependency
-# graph: the project's critical path.
-_CRITICAL_PATH_SQL = """
-    WITH RECURSIVE open_task AS (
-        SELECT task_id, title, estimated_days FROM task
-        WHERE project_id = %(project_id)s AND status <> 'done'
-    ),
-    chain (task_id, path, total_days) AS (
-        SELECT o.task_id, ARRAY[o.task_id], o.estimated_days
-        FROM open_task o
-        WHERE NOT EXISTS (
-            SELECT 1 FROM task_dependency d JOIN open_task p ON p.task_id = d.depends_on_task_id
-            WHERE d.task_id = o.task_id)
-      UNION ALL
-        SELECT o.task_id, c.path || o.task_id, c.total_days + o.estimated_days
-        FROM chain c
-        JOIN task_dependency d ON d.depends_on_task_id = c.task_id
-        JOIN open_task o ON o.task_id = d.task_id
-        WHERE NOT o.task_id = ANY (c.path) AND cardinality(c.path) < 200
-    )
-    SELECT path, total_days FROM chain
-    ORDER BY total_days DESC, cardinality(path) DESC
-    LIMIT 1
-"""
-
-
 @router.get("/reports")
 def project_reports(project_id: int, user: CurrentUser, db: DB) -> dict:
     with db.tx() as conn:
         project_access(conn, project_id, user)
-        critical = conn.execute(_CRITICAL_PATH_SQL, {"project_id": project_id}).fetchone()
-        critical_path = {"total_days": 0, "tasks": []}
-        if critical:
-            titles = {
-                r["task_id"]: r
-                for r in conn.execute(
-                    "SELECT task_id, title, status, deadline FROM task WHERE task_id = ANY (%s)",
-                    (critical["path"],),
-                ).fetchall()
-            }
-            critical_path = {
-                "total_days": critical["total_days"],
-                "tasks": [titles[t] for t in critical["path"] if t in titles],
-            }
         return {
             "summary": conn.execute(_SUMMARY_SQL, (project_id,)).fetchone(),
             "workload": conn.execute(_WORKLOAD_SQL, (project_id,)).fetchall(),
             "blocked": conn.execute(_BLOCKED_SQL, (project_id,)).fetchall(),
             "overdue": conn.execute(_OVERDUE_SQL, (project_id,)).fetchall(),
             "upcoming": conn.execute(_UPCOMING_SQL, (project_id,)).fetchall(),
-            "critical_path": critical_path,
+            "critical_path": dep_service.critical_path(conn, project_id),
         }
 
 
@@ -137,7 +98,7 @@ def project_graph(project_id: int, user: CurrentUser, db: DB) -> dict:
         nodes = conn.execute(
             """
             SELECT t.task_id, t.title, t.status, t.priority, t.deadline,
-                   (t.status <> 'done' AND t.deadline < current_date) AS is_overdue,
+                   COALESCE(t.status <> 'done' AND t.deadline < current_date, false) AS is_overdue,
                    (t.status <> 'done' AND EXISTS (
                        SELECT 1 FROM task_dependency d JOIN task p ON p.task_id = d.depends_on_task_id
                        WHERE d.task_id = t.task_id AND p.status <> 'done')) AS is_blocked

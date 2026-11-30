@@ -7,11 +7,12 @@ from __future__ import annotations
 
 import logging
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 import psycopg
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request, status
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 
 from .config import Settings, get_settings
 from .db import Database
@@ -79,7 +80,31 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     for module in (auth, projects, tasks, reports, admin):
         app.include_router(module.router)
+
+    _serve_frontend(app, settings.frontend_dist)
     return app
+
+
+def _serve_frontend(app: FastAPI, dist: Path) -> None:
+    """Serve the built React app, so one server runs the whole product.
+
+    During development Vite serves the interface instead and this is skipped
+    until ``npm run build`` has produced ``frontend/dist``.
+    """
+    index = dist / "index.html"
+    if not index.is_file():
+        return
+    root = dist.resolve()
+
+    @app.get("/{path:path}", include_in_schema=False)
+    def spa(path: str):
+        if path == "api" or path.startswith("api/"):
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Not found")
+        candidate = (root / path).resolve()
+        if path and candidate.is_file() and root in candidate.parents:
+            return FileResponse(candidate)
+        # Client-side routes such as /projects/3 load the app shell.
+        return FileResponse(index, headers={"Cache-Control": "no-cache"})
 
 
 app = create_app()
