@@ -1,0 +1,33 @@
+services:
+  db:
+    build:
+      context: ./database/docker
+    image: dtm-postgres-pgaudit:16
+    container_name: dtm-db
+    environment:
+      POSTGRES_DB: dtm
+      POSTGRES_USER: dtm
+      POSTGRES_PASSWORD: dtm_dev_password
+    command:
+      - postgres
+      - -c
+      - shared_preload_libraries=pgaudit
+      # Log DDL (CREATE/DROP VIEW, CREATE/DROP INDEX, ...) and data changes.
+      - -c
+      - pgaudit.log=ddl,write,role
+      - -c
+      - pgaudit.log_relation=on
+      - -c
+      - pgaudit.log_parameter=off
+    ports:
+      - "5433:5432"
+    volumes:
+      - dtm-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dtm -d dtm"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  dtm-db-data:
