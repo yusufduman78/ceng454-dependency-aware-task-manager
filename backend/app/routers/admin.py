@@ -3,7 +3,6 @@ from __future__ import annotations
 import textwrap
 
 from fastapi import APIRouter, HTTPException, status
-from psycopg import sql
 
 from ..admin_objects import CATALOG
 from ..deps import DB, AdminUser
@@ -181,8 +180,6 @@ def view_rows(name: str, admin: AdminUser, db: DB) -> dict:
         views, _ = _existing(conn)
         if obj.name not in views:
             raise HTTPException(status.HTTP_409_CONFLICT, "Create the view first")
-        cur = conn.execute(
-            sql.SQL("SELECT * FROM {} LIMIT 200").format(sql.Identifier(obj.name))
-        )
+        cur = conn.execute(obj.preview_sql)
         columns = [c.name for c in cur.description]
         return {"name": obj.name, "columns": columns, "rows": cur.fetchall()}

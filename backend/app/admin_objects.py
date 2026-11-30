@@ -18,6 +18,8 @@ class AdminObject:
     description: str
     create_sql: str
     drop_sql: str
+    # Fixed query used to preview a view's rows (views only).
+    preview_sql: str = ""
 
 
 VIEWS: tuple[AdminObject, ...] = (
@@ -41,6 +43,7 @@ VIEWS: tuple[AdminObject, ...] = (
             GROUP BY p.project_id, p.name, o.username
         """,
         drop_sql="DROP VIEW IF EXISTS report_project_progress",
+        preview_sql="SELECT * FROM report_project_progress LIMIT 200",
     ),
     AdminObject(
         name="report_user_workload",
@@ -62,6 +65,7 @@ VIEWS: tuple[AdminObject, ...] = (
             GROUP BY u.user_id, u.username, u.full_name, u.role
         """,
         drop_sql="DROP VIEW IF EXISTS report_user_workload",
+        preview_sql="SELECT * FROM report_user_workload LIMIT 200",
     ),
     AdminObject(
         name="report_blocked_tasks",
@@ -80,6 +84,7 @@ VIEWS: tuple[AdminObject, ...] = (
             GROUP BY t.task_id, t.title, p.name, t.status, t.deadline
         """,
         drop_sql="DROP VIEW IF EXISTS report_blocked_tasks",
+        preview_sql="SELECT * FROM report_blocked_tasks LIMIT 200",
     ),
     AdminObject(
         name="report_overdue_tasks",
@@ -96,6 +101,7 @@ VIEWS: tuple[AdminObject, ...] = (
             WHERE t.status <> 'done' AND t.deadline < current_date
         """,
         drop_sql="DROP VIEW IF EXISTS report_overdue_tasks",
+        preview_sql="SELECT * FROM report_overdue_tasks LIMIT 200",
     ),
 )
 
