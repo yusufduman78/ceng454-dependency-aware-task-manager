@@ -68,8 +68,20 @@ The new constraint checks the pair at commit. This lets the application insert t
 
 The deferred key enforces the committed relationship for database writes. An API-only alternative is to take the same project lock before checking and changing ownership or membership in every relevant endpoint. That approach protects writers who use the protocol. FastAPI still needs ownership and role checks with either option. Validate existing owner memberships before adding the constraint to populated data.
 
+## History retention experiment
+
+For [issue #10](https://github.com/yusufduman78/ceng454-dependency-aware-task-manager/issues/10), start with two copies of the same project fixture. Each has an API task waiting for a schema task, and the schema task has a history row. Compare the [prototype delete endpoint](https://github.com/yusufduman78/ceng454-dependency-aware-task-manager/blob/37005d0585013cd090a8614f5e8712bb1e849308/backend/app/routers/tasks.py#L300-L317) against an archive flag on a disposable PostgreSQL 18.6 database.
+
+| Operation | Observed behavior |
+| --- | --- |
+| Delete the schema task through FastAPI | The task, its own history, and its dependency link were deleted. The API task remained and received a `dependency_removed` history entry. |
+| Set `archived_at` on the schema task | The schema task, its history, and the link remained. The existing blocking query still listed API as waiting for schema. |
+| Filter both ends of the link by `archived_at IS NULL` | The active blocking query stopped listing API as blocked. The stored link was preserved. |
+
+Physical deletion clears links with the existing cascades. Archiving keeps the original task identity and history. If the team adopts archiving and treats archived links as inactive, task lookups, graph traversal, and reporting will need the same active-task rule. Decide who can read archived history, how to record archival, and whether restoring a task reactivates its old links. Project deletion still cascades to archived tasks in the current schema.
+
 ## Decisions for review
 
 - **Owner membership.** Review the [two enforcement options](#owner-membership-experiment) before changing the schema.
-- **History retention.** The prototype deletes task history when its task is deleted. Decide whether the course demo should show deleted-task history or only changes to existing tasks. pgAudit retains its own PostgreSQL log entries according to the server's log configuration.
+- **History retention.** Review the [delete and archive results](#history-retention-experiment) and choose what users should see after a task is removed from the board.
 - **Local setup.** Validate the agreed handwritten DDL and a repeatable two-project fixture with both application roles on the course's PostgreSQL setup to complete #5.
