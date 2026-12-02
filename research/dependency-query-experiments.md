@@ -14,6 +14,8 @@ The experiments ran on local PostgreSQL 18.6 with psycopg 3.3.9 and disposable d
 - **Sequential cycle check.** On the original chain, try to make task 1 depend on task 3 through the prototype trigger.
 - **Upstream traversal.** In a separate diamond fixture, API and interface both require schema. Demo requires API and interface. Seed the recursion with the selected task's direct prerequisites, then follow each prerequisite's own prerequisites. Use `UNION` over task IDs so the schema appears once even when reachable by two paths.
 - **Candidate links.** To decide whether a task can depend on a proposed prerequisite, traverse upstream from that prerequisite and use `SELECT EXISTS` to see whether the task is already reachable. Compare the result with the prototype trigger by attempting an insertion that closes a cycle and a valid redundant link. Also attempt a link to a task in the second project.
+- **Edge replacement.** Start with one edge, API depends on schema. Reverse both endpoints through the prototype `UPDATE` trigger. Then try the same replacement by locking the project, deleting the old edge, and inserting the new one in a single transaction. Add a third task and try a replacement that would create a cycle to verify rollback.
+- **Concurrent writes.** Use two `READ COMMITTED` connections to insert opposing edges in an initially empty graph. In each transaction, lock the same project row with `SELECT ... FOR UPDATE` in a separate statement before the insert. Confirm the second connection waits through `pg_blocking_pids`, commit using the first, then inspect the final graph. [PostgreSQL transaction isolation](https://www.postgresql.org/docs/18/transaction-iso.html#XACT-READ-COMMITTED), [row-level locks](https://www.postgresql.org/docs/18/explicit-locking.html#LOCKING-ROWS).
 
 ## Findings and open questions
 
@@ -28,5 +30,10 @@ The experiments ran on local PostgreSQL 18.6 with psycopg 3.3.9 and disposable d
 | Candidate where schema waits for demo | The check returned `true`. The trigger rejected the insert and preserved the original four links. |
 | Candidate where demo also waits directly for schema | The check returned `false` and the insert succeeded. |
 | Candidate where demo waits for a task in another project | PostgreSQL rejected the edge through the same-project foreign key. |
+| Valid edge reversal | The prototype `UPDATE` rejected the reversal while the old edge was visible. A transactional delete and insert accepted the reversal. |
+| Replacement that would create a cycle | The insert was rejected, and rollback restored the original edge. |
+| Concurrent inserts using the same project lock | The second writer waited for the first to commit, then its insert was rejected. The graph contained exactly the first edge. |
 
-Use upstream traversal to list prerequisites and check a proposed insertion for a cycle. Use downstream traversal to list potentially affected tasks. The actual delay report still needs rules for how deadline slippage is calculated and how completed tasks are treated. Verify edge replacement and concurrent writes separately before relying on the trigger as a database-level guarantee.
+Use upstream traversal to list prerequisites and check insertions for cycles. Use downstream traversal to list potentially affected tasks. For application writers, the local experiment supports locking the project before checking or writing links. The separate insert statement runs after the lock is acquired and sees the prior committed edge under `READ COMMITTED`. A direct-SQL guarantee for writers outside this protocol remains a separate design question.
+
+Before implementing replacement, decide how to represent it in task history and whether to preserve the original edge's creation metadata. The actual delay report still needs rules for deadline slippage and completed tasks.
