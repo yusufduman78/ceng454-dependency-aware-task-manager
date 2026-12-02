@@ -36,4 +36,16 @@ The experiments ran on local PostgreSQL 18.6 with psycopg 3.3.9 and disposable d
 
 Use upstream traversal to list prerequisites and check insertions for cycles. Use downstream traversal to list potentially affected tasks. For application writers, the local experiment supports locking the project before checking or writing links. The separate insert statement runs after the lock is acquired and sees the prior committed edge under `READ COMMITTED`. A direct-SQL guarantee for writers outside this protocol remains a separate design question.
 
-Before implementing replacement, decide how to represent it in task history and whether to preserve the original edge's creation metadata. The actual delay report still needs rules for deadline slippage and completed tasks.
+Before implementing replacement, decide how to represent it in task history and whether to preserve the original edge's creation metadata.
+
+## Delay report comparison
+
+For [issue #9](https://github.com/yusufduman78/ceng454-dependency-aware-task-manager/issues/9), run the [prototype's delay calculation](https://github.com/yusufduman78/ceng454-dependency-aware-task-manager/blob/37005d0585013cd090a8614f5e8712bb1e849308/backend/app/services/dependencies.py#L232) with zero and four days of delay. The schema is due on 4 December. API and interface both depend on schema. Demo depends on both. All four tasks are unfinished. Recursive SQL returned API, interface, and demo, each once. The service adds each task's estimated calendar days to its latest projected prerequisite finish. When a task has a deadline, the service reports the later of the calculated date and that deadline.
+
+| Task | Deadline | Estimate | Projected finish at +0 → +4 | Days past deadline at +0 → +4 |
+| --- | --- | ---: | --- | --- |
+| API | 7 December | 3 days | 7 → 11 December | 0 → 4 |
+| Interface | 12 December | 1 day | 12 → 12 December | 0 → 0 |
+| Demo | 8 December | 1 day | 13 → 13 December | 5 → 5 |
+
+The delayed run flags API and demo as missing deadlines. Only API's lateness increased compared with the zero-delay baseline. Keep reachability, total days past deadline, and additional days caused by the scenario distinct when deciding what the report should display. Confirm how to handle completed tasks, missing deadlines, and prerequisites outside the affected branch before choosing the final reporting rules.
