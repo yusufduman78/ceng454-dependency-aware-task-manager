@@ -20,4 +20,16 @@ Which operations appear in the database audit log, and how do the prototype's re
 | Reporting view | Regular-user create and drop requests returned HTTP 403. The admin created and dropped the view. The view changed from 33.3% to 66.7% after the regular member completed the second task. Dropping the view preserved all three tasks. |
 | Index plan | Sequential scan before and after dropping the index, index scan while present. All three runs returned the same 10 rows. The plan recorded 311, 1, and 311 shared-buffer hits for this fixture. |
 
-Repeat the audit checks on the project Docker setup with PostgreSQL 16. Confirm the log entries for index operations, decide which operation classes and parameters to retain, and verify the privileges needed by the database role that executes the predefined reporting commands.
+## PostgreSQL 16 verification
+
+Repeat the audit checks on a disposable native PostgreSQL 16.16 server with pgAudit 16.2. Preload the extension and create it in the scratch database, then use `pgaudit.log = 'write, ddl, role'`, `pgaudit.log_relation = on`, and `pgaudit.log_parameter = off` in the test session. The prototype's 34 backend tests also passed against a separate database on the same server. [PostgreSQL 16.16 source](https://ftp.postgresql.org/pub/source/v16.16/).
+
+| Logged class | Verified statements |
+| --- | --- |
+| `WRITE` | `UPDATE` on `task` and `INSERT` on `task_history` |
+| `DDL` | `CREATE VIEW`, `DROP VIEW`, `CREATE INDEX`, `DROP INDEX` |
+| `ROLE` | `CREATE ROLE` and `DROP ROLE` for a temporary PostgreSQL role |
+
+The `psql` test used literal values in the statement text. Those literals appeared in the log even though the separate parameter field was marked `<not logged>`. The PostgreSQL role test is separate from changing an application role stored in `app_user`.
+
+Repeat the checks in the project's Docker setup. Decide which operation classes and logged data to retain, and verify the privileges needed by the database role that executes predefined reporting commands.
