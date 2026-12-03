@@ -1,6 +1,6 @@
 # Draft relational model
 
-This ER diagram starts from the [course scope](project-scope.md) and the [prototype schema](https://github.com/yusufduman78/ceng454-dependency-aware-task-manager/blob/37005d0585013cd090a8614f5e8712bb1e849308/database/schema.sql). Review it under [issue #5](https://github.com/yusufduman78/ceng454-dependency-aware-task-manager/issues/5) before agreeing on the schema.
+This ER diagram starts from the [course scope](project-scope.md) and the [prototype schema](https://github.com/yusufduman78/ceng454-dependency-aware-task-manager/blob/37005d0585013cd090a8614f5e8712bb1e849308/database/schema.sql). Its core tables are available in the [initial PostgreSQL DDL](../database/schema.sql) for review under [issue #5](https://github.com/yusufduman78/ceng454-dependency-aware-task-manager/issues/5).
 
 ## Core relationships
 
@@ -85,4 +85,4 @@ Removing a task from the board archives it. Project members can open it from the
 ## Decisions for review
 
 - **Owner membership.** Review the [two enforcement options](#owner-membership-experiment) before changing the schema.
-- **Local setup.** The [two-project review fixture](../database/README.md#review-fixture) passed with the prototype schema on native PostgreSQL 16.16 and 18.6. Run it with the agreed schema in the course Docker setup to complete #5.
+- **Local setup.** The [initializer and two-project fixture](../database/README.md#initialize-and-review) passed together on native PostgreSQL 16.16. Run them with the agreed schema in the course Docker setup to complete #5.

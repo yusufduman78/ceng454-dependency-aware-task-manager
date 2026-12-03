@@ -1,22 +1,21 @@
 # Database
 
-Keep the PostgreSQL schema, integrity constraints, and reporting SQL here. Document the predefined view and index statements used by administrators and the pgAudit configuration steps.
+[schema.sql](schema.sql) creates the six tables in the [relational model draft](../docs/relational-model.md). It adapts Ahmet's [prototype DDL](https://github.com/yusufduman78/ceng454-dependency-aware-task-manager/commit/d8f92970d7b45476103a9fb4cb87345ff57e5b20) and includes the archive timestamp used in [#17](https://github.com/yusufduman78/ceng454-dependency-aware-task-manager/pull/17).
 
-Parameterized SQL used by a specific API operation can live with its psycopg code in the backend.
+The task dependency table enforces unique, same-project links between distinct tasks. Cycle handling is tracked in [#8](https://github.com/yusufduman78/ceng454-dependency-aware-task-manager/issues/8). The choice of how to enforce project owner membership is documented in the relational model draft. Authentication session storage belongs to [#6](https://github.com/yusufduman78/ceng454-dependency-aware-task-manager/issues/6).
 
-## Review fixture
+## Initialize and review
 
-The [two-project fixture](examples/two-project-fixture.sql) illustrates the [draft relational model](../docs/relational-model.md). It inserts one project owned by a regular user, one owned by an admin, and three assigned tasks. In the first project, the API task waits for the schema task. The seed accounts are SQL examples with placeholder password hashes.
-
-Run these commands from the repository root with the PostgreSQL command-line tools and a local server. Use a new database because the prototype schema resets existing project tables.
+Run from the repository root with the PostgreSQL command-line tools and a local PostgreSQL 16 server. Create a separate, empty database for the SQL exercises. The prototype backend uses its own database and schema while the authentication work is open.
 
 ```sh
-git fetch origin refs/pull/14/head
 createdb ceng454_fixture
-git show 37005d0585013cd090a8614f5e8712bb1e849308:database/schema.sql | psql -X -v ON_ERROR_STOP=1 -d ceng454_fixture
+psql -X -v ON_ERROR_STOP=1 --single-transaction -d ceng454_fixture -f database/schema.sql
 psql -X -v ON_ERROR_STOP=1 -d ceng454_fixture -f database/examples/two-project-fixture.sql
 ```
 
-The result lists three tasks. The `Implement API` row shows `Design schema` in `waits_for`. The script captures generated IDs with `RETURNING` and `\gset` and checks any deferred constraints before printing the result. It rolls back the sample rows, so a second run works with new IDs. PostgreSQL identity sequences can still advance. The fixture shows the stored role values. The prototype's API tests cover authorization.
+The initializer creates all objects in one transaction. On an initialized database it stops at the first existing object and preserves the data.
 
-Local runs on PostgreSQL 16.16 and 18.6 produced the same three results and left no sample rows after rollback. These runs used the pinned prototype schema on native PostgreSQL servers. Verify the agreed schema and fixture in the course Docker setup as part of #5.
+The [two-project fixture](examples/two-project-fixture.sql) creates one project owned by a regular user and another owned by an admin. It prints three assigned tasks. The `Implement API` row shows `Design schema` in `waits_for`. The fixture captures generated IDs with `RETURNING` and `\gset` and rolls back its sample rows after printing. PostgreSQL identity sequences can still advance. The sample accounts have placeholder password hashes.
+
+On PostgreSQL 16.16, the initializer and fixture ran successfully. Local checks also covered rejected invalid roles, duplicate memberships and dependency links, cross-project assignments and dependencies, and self-dependencies. Reapplying the initializer preserved the existing rows.
