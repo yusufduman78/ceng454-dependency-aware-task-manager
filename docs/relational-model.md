@@ -78,10 +78,11 @@ For [issue #10](https://github.com/yusufduman78/ceng454-dependency-aware-task-ma
 | Set `archived_at` on the schema task | The schema task, its history, and the link remained. The existing blocking query still listed API as waiting for schema. |
 | Filter both ends of the link by `archived_at IS NULL` | The active blocking query stopped listing API as blocked. The stored link was preserved. |
 
-Physical deletion clears links with the existing cascades. Archiving keeps the original task identity and history. If the team adopts archiving and treats archived links as inactive, task lookups, graph traversal, and reporting will need the same active-task rule. Decide who can read archived history, how to record archival, and whether restoring a task reactivates its old links. Project deletion still cascades to archived tasks in the current schema.
+### Archive policy
+
+Removing a task from the board archives it. Project members can open it from the project's archive and read its history. Its dependencies stay in the graph. An unfinished archived prerequisite continues to block dependent tasks until it is completed or the link is removed. Record the archive action in the task history with its application user and timestamp.
 
 ## Decisions for review
 
 - **Owner membership.** Review the [two enforcement options](#owner-membership-experiment) before changing the schema.
-- **History retention.** Review the [delete and archive results](#history-retention-experiment) and choose what users should see after a task is removed from the board.
 - **Local setup.** The [two-project review fixture](../database/README.md#review-fixture) passed with the prototype schema on native PostgreSQL 16.16 and 18.6. Run it with the agreed schema in the course Docker setup to complete #5.
