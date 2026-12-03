@@ -7,6 +7,7 @@ import GraphView from '../components/GraphView.jsx'
 import ReportsView from '../components/ReportsView.jsx'
 import SettingsView from '../components/SettingsView.jsx'
 import ActivityView from '../components/ActivityView.jsx'
+import ArchiveView from '../components/ArchiveView.jsx'
 import TaskModal from '../components/TaskModal.jsx'
 import TaskFormModal from '../components/TaskFormModal.jsx'
 
@@ -47,14 +48,16 @@ export default function ProjectPage() {
     [searchParams, setSearchParams],
   )
 
-  if (error && !project) return <ErrorAlert error={error} />
-  if (!project) return <Spinner />
+  if (project?.project_id !== Number(projectId)) {
+    return error ? <ErrorAlert error={error} /> : <Spinner />
+  }
 
   const tabs = [
     ['', 'bi-kanban', 'Board'],
     ['graph', 'bi-diagram-3', 'Dependency graph'],
     ['reports', 'bi-bar-chart-line', 'Reports'],
     ['activity', 'bi-clock-history', 'Activity'],
+    ['archive', 'bi-archive', 'Archive'],
     ['settings', 'bi-people', project.is_owner ? 'Members & settings' : 'Members'],
   ]
   const ctx = { project, graph, version, reload, openTask }
@@ -78,7 +81,7 @@ export default function ProjectPage() {
         {tabs.map(([path, icon, label]) => (
           <li className="nav-item" key={path}>
             <NavLink end className="nav-link" to={`/projects/${projectId}${path ? `/${path}` : ''}`}>
-              <i className={`bi ${icon} me-1`} />
+              <i className={`bi ${icon} me-1`} aria-hidden="true" />
               {label}
             </NavLink>
           </li>
@@ -90,6 +93,7 @@ export default function ProjectPage() {
         <Route path="graph" element={<GraphView {...ctx} />} />
         <Route path="reports" element={<ReportsView {...ctx} />} />
         <Route path="activity" element={<ActivityView {...ctx} />} />
+        <Route path="archive" element={<ArchiveView projectId={project.project_id} version={version} openTask={openTask} />} />
         <Route path="settings" element={<SettingsView {...ctx} onProjectChange={setProject} />} />
       </Routes>
 
@@ -107,7 +111,7 @@ export default function ProjectPage() {
       )}
       {openTaskId && (
         <TaskModal
-          key={openTaskId}
+          key={`${projectId}:${openTaskId}`}
           taskId={Number(openTaskId)}
           project={project}
           graph={graph}

@@ -75,6 +75,7 @@ CREATE TABLE task (
     created_at     TIMESTAMPTZ  NOT NULL DEFAULT now(),
     updated_at     TIMESTAMPTZ  NOT NULL DEFAULT now(),
     completed_at   TIMESTAMPTZ,
+    archived_at    TIMESTAMPTZ,
     CONSTRAINT task_title_not_blank_chk CHECK (btrim(title) <> ''),
     CONSTRAINT task_status_chk   CHECK (status IN ('todo', 'in_progress', 'done')),
     CONSTRAINT task_priority_chk CHECK (priority IN ('low', 'medium', 'high', 'critical')),

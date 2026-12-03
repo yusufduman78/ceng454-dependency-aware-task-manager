@@ -31,7 +31,8 @@ def test_task_crud_and_history(api, today):
     assert any(h["change_type"] == "created" for h in detail["history"])
 
     assert api.call(alice, "DELETE", f"/api/tasks/{t['task_id']}").status_code == 204
-    assert api.call(alice, "GET", f"/api/tasks/{t['task_id']}").status_code == 404
+    archived = api.call(alice, "GET", f"/api/tasks/{t['task_id']}").json()
+    assert archived["archived_at"] is not None and archived["status"] == "done"
 
 
 def test_validation_errors(api):

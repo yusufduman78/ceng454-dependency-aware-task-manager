@@ -1,5 +1,5 @@
 // Small shared UI pieces built on Bootstrap classes.
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { daysUntil, formatDate, priorityInfo, relativeDeadline, statusInfo } from '../lib/format.js'
 
 export function Spinner({ className = '' }) {
@@ -87,34 +87,61 @@ const modalStack = []
 export function Modal({ title, onClose, children, footer, size = '', centered = false }) {
   const [id] = useState(() => Symbol('modal'))
   const [depth] = useState(() => modalStack.length)
+  const [opener] = useState(() => document.activeElement)
+  const dialogRef = useRef(null)
+  const lastFocus = useRef(null)
+  const titleId = useId()
   const onCloseRef = useRef(onClose)
   useEffect(() => {
     onCloseRef.current = onClose
   })
 
   useEffect(() => {
+    const dialog = dialogRef.current
     modalStack.push(id)
     document.body.classList.add('modal-open')
+    if (!dialog.contains(document.activeElement)) {
+      const initialFocus = lastFocus.current?.isConnected ? lastFocus.current : dialog
+      initialFocus.focus({ preventScroll: true })
+    }
+
     const onKey = (e) => {
-      if (e.key === 'Escape' && modalStack[modalStack.length - 1] === id) onCloseRef.current()
+      if (modalStack[modalStack.length - 1] !== id) return
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        onCloseRef.current()
+      }
+      if (e.key !== 'Tab') return
+
+      const controls = Array.from(dialog.querySelectorAll('a[href], button, input, select, textarea, summary, [tabindex]'))
+        .filter((element) => element.tabIndex >= 0 && !element.matches(':disabled') && element.getClientRects().length > 0)
+      const edge = e.shiftKey ? controls[0] : controls[controls.length - 1]
+      if (!controls.includes(document.activeElement) || document.activeElement === edge) {
+        e.preventDefault()
+        const next = (e.shiftKey ? controls[controls.length - 1] : controls[0]) || dialog
+        next.focus({ preventScroll: true })
+      }
     }
     document.addEventListener('keydown', onKey)
     return () => {
       document.removeEventListener('keydown', onKey)
       const i = modalStack.indexOf(id)
+      const wasTop = i === modalStack.length - 1
+      if (dialog.contains(document.activeElement)) lastFocus.current = document.activeElement
       if (i >= 0) modalStack.splice(i, 1)
       if (modalStack.length === 0) document.body.classList.remove('modal-open')
+      if (wasTop && opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true })
     }
-  }, [id])
+  }, [id, opener])
 
   return (
     <>
-      <div className="modal d-block" tabIndex="-1" role="dialog" aria-modal="true" style={{ zIndex: 1055 + depth * 20 }}
+      <div ref={dialogRef} className="modal d-block" tabIndex="-1" role="dialog" aria-modal="true" aria-labelledby={titleId} style={{ zIndex: 1055 + depth * 20 }}
         onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
         <div className={`modal-dialog modal-dialog-scrollable ${centered ? 'modal-dialog-centered' : ''} ${size}`}>
           <div className="modal-content shadow">
             <div className="modal-header">
-              <h5 className="modal-title">{title}</h5>
+              <h5 id={titleId} className="modal-title">{title}</h5>
               <button type="button" className="btn-close" aria-label="Close" onClick={onClose} />
             </div>
             <div className="modal-body">{children}</div>
