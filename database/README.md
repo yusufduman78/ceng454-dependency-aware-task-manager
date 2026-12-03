@@ -18,3 +18,5 @@ psql -X -v ON_ERROR_STOP=1 -d ceng454_fixture -f database/examples/two-project-f
 ```
 
 The result lists three tasks. The `Implement API` row shows `Design schema` in `waits_for`. The script captures generated IDs with `RETURNING` and `\gset` and checks any deferred constraints before printing the result. It rolls back the sample rows, so a second run works with new IDs. PostgreSQL identity sequences can still advance. The fixture shows the stored role values. The prototype's API tests cover authorization.
+
+Local runs on PostgreSQL 16.16 and 18.6 produced the same three results and left no sample rows after rollback. These runs used the pinned prototype schema on native PostgreSQL servers. Verify the agreed schema and fixture in the course Docker setup as part of #5.

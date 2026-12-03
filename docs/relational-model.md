@@ -84,4 +84,4 @@ Physical deletion clears links with the existing cascades. Archiving keeps the o
 
 - **Owner membership.** Review the [two enforcement options](#owner-membership-experiment) before changing the schema.
 - **History retention.** Review the [delete and archive results](#history-retention-experiment) and choose what users should see after a task is removed from the board.
-- **Local setup.** The [two-project review fixture](../database/README.md#review-fixture) exercises both application roles with the prototype schema. Validate the fixture again using the agreed schema and the course PostgreSQL setup to complete #5.
+- **Local setup.** The [two-project review fixture](../database/README.md#review-fixture) passed with the prototype schema on native PostgreSQL 16.16 and 18.6. Run it with the agreed schema in the course Docker setup to complete #5.
