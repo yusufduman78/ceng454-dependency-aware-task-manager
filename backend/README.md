@@ -48,19 +48,13 @@ WHERE username = 'course_admin';
 
 An admin can list accounts with `GET /api/admin/users` and set an account's role with `PATCH /api/admin/users/{user_id}/role`. Sessions read the current role from PostgreSQL on each protected request.
 
-A project member can read `GET /api/projects/{project_id}`. Updating the name or description with `PATCH /api/projects/{project_id}` requires ownership and membership. These routes work with projects and memberships already present in the database. Project creation and membership management are tracked in [#7](https://github.com/yusufduman78/ceng454-dependency-aware-task-manager/issues/7).
+Any signed-in account can create a project with `POST /api/projects`, sending `name` and an optional `description`. The API inserts the project with the caller as owner and adds the caller's membership in the same transaction. `GET /api/projects` lists the projects the caller belongs to, newest first, with the owner's username and the caller's join time. Admins see only the projects they belong to.
 
-To try both routes, register two regular accounts and use their `user_id` values in the following SQL. This example gives user 1 ownership and adds users 1 and 2 as members. Use the returned `project_id` in Swagger UI.
+A project member can read `GET /api/projects/{project_id}`. Updating the name or description with `PATCH /api/projects/{project_id}` requires ownership and membership. Membership management is tracked in [#7](https://github.com/yusufduman78/ceng454-dependency-aware-task-manager/issues/7).
+
+Until membership endpoints exist, add a second member directly in SQL. Replace the IDs with the project's `project_id` and the other account's `user_id`.
 
 ```sql
-WITH new_project AS (
-    INSERT INTO project (name, owner_id)
-    VALUES ('Course demo', 1)
-    RETURNING project_id
-)
 INSERT INTO project_member (project_id, user_id)
-SELECT project_id, members.user_id
-FROM new_project
-CROSS JOIN (VALUES (1), (2)) AS members(user_id)
-RETURNING project_id, user_id;
+VALUES (1, 2);
 ```
