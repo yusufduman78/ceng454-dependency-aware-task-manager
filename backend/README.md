@@ -50,11 +50,11 @@ An admin can list accounts with `GET /api/admin/users` and set an account's role
 
 Any signed-in account can create a project with `POST /api/projects`, sending `name` and an optional `description`. The API inserts the project with the caller as owner and adds the caller's membership in the same transaction. `GET /api/projects` lists the projects the caller belongs to, newest first, with the owner's username and the caller's join time. Admins see only the projects they belong to.
 
-A project member can read `GET /api/projects/{project_id}`. Updating the name or description with `PATCH /api/projects/{project_id}` requires ownership and membership. Membership management is tracked in [#7](https://github.com/yusufduman78/ceng454-dependency-aware-task-manager/issues/7).
+A project member can read `GET /api/projects/{project_id}` and list members with `GET /api/projects/{project_id}/members`, owner first. The owner can do the following:
 
-Until membership endpoints exist, add a second member directly in SQL. Replace the IDs with the project's `project_id` and the other account's `user_id`.
+- Update the name or description with `PATCH /api/projects/{project_id}`.
+- Add a member by username with `POST /api/projects/{project_id}/members`, sending `{"username": "..."}`. An unknown username returns 404 and an existing member returns 409.
+- Remove a member with `DELETE /api/projects/{project_id}/members/{user_id}`. The owner cannot be removed. The removed user's task assignments in that project are cleared by the schema's foreign key.
+- Delete the project with `DELETE /api/projects/{project_id}`. Its tasks, dependency links, history, and memberships are removed by `ON DELETE CASCADE`.
 
-```sql
-INSERT INTO project_member (project_id, user_id)
-VALUES (1, 2);
-```
+These rules apply to admins too. A non-member gets 403 and an unknown project returns 404.
