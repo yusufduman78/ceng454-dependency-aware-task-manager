@@ -6,7 +6,8 @@ React and Bootstrap interface for the task manager. The project board, dependenc
 
 - **Sign in and create account** use `POST /api/auth/login` and `POST /api/auth/register`. The session token is kept in `localStorage`. An expired or revoked session returns to the sign-in page.
 - **Projects** lists the projects you belong to with `GET /api/projects` and creates one with `POST /api/projects`. You become the owner and first member.
-- **Project details** reads `GET /api/projects/{project_id}`. Only the owner sees **Edit**, which calls `PATCH /api/projects/{project_id}`. A non-member sees the API's "Project membership required" message.
+- **Project details** reads `GET /api/projects/{project_id}`. A non-member sees the API's "Project membership required" message. Only the owner sees **Edit**, which calls `PATCH`, and **Delete**, which asks for the project name before calling `DELETE /api/projects/{project_id}`.
+- **Members** lists the project's members for every member. The owner can add a member by username and remove members other than themself.
 
 ## Run locally
 

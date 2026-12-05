@@ -77,4 +77,8 @@ export const api = {
   createProject: (body) => request('POST', '/api/projects', body),
   project: (id) => request('GET', `/api/projects/${id}`),
   updateProject: (id, body) => request('PATCH', `/api/projects/${id}`, body),
+  deleteProject: (id) => request('DELETE', `/api/projects/${id}`),
+  members: (id) => request('GET', `/api/projects/${id}/members`),
+  addMember: (id, username) => request('POST', `/api/projects/${id}/members`, { username }),
+  removeMember: (id, userId) => request('DELETE', `/api/projects/${id}/members/${userId}`),
 }
