@@ -65,11 +65,14 @@ For seeded data and the course presentation, follow the [demo walkthrough](docs/
 cd backend
 uv run --locked pytest
 uv run --locked ruff check app tests
+uv run --locked ruff format --check app tests
 cd ../frontend
 npm test
 npm run lint
 npm run build
 ```
+
+The [Checks workflow](.github/workflows/checks.yml) runs the same commands on every pull request and push to `main`. It uses the Docker database from `docker-compose.yml` and also confirms that pgAudit logged DDL and data changes.
 
 ## Project layout
 
