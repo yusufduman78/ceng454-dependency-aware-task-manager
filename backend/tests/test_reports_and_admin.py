@@ -33,7 +33,9 @@ def test_project_reports(api, today):
     g = api.call(alice, "GET", f"/api/projects/{pid}/graph").json()
     assert len(g["nodes"]) == 4
     assert {(e["source"], e["target"]) for e in g["edges"]} == {
-        (a["task_id"], b["task_id"]), (b["task_id"], c["task_id"])}
+        (a["task_id"], b["task_id"]),
+        (b["task_id"], c["task_id"]),
+    }
 
 
 def test_admin_role_management(api):
@@ -64,7 +66,6 @@ def test_admin_overview(api):
     assert rep["recent_activity"][0]["change_type"] == "created"
 
 
-
 def test_admin_reports_ignore_archived_tasks(api, today):
     admin, alice = api.make_user("root", role="admin"), api.make_user("alice")
     pid = api.project(alice)
@@ -87,11 +88,13 @@ def test_admin_reports_ignore_archived_tasks(api, today):
     def rows(view):
         assert api.call(admin, "POST", f"/api/admin/ddl/{view}/create").status_code == 200
         return api.call(admin, "GET", f"/api/admin/views/{view}").json()["rows"]
+
     assert rows("report_project_progress")[0]["total_tasks"] == 1
     workload = rows("report_user_workload")
     assert next(r for r in workload if r["username"] == "alice")["open_tasks"] == 1
     assert rows("report_overdue_tasks") == []
     assert [r["task_id"] for r in rows("report_blocked_tasks")] == [waiting["task_id"]]
+
 
 def test_admin_ddl_create_query_drop_every_object(api):
     admin, alice = api.make_user("root", role="admin"), api.make_user("alice")
@@ -123,6 +126,7 @@ def test_admin_ddl_create_query_drop_every_object(api):
 
 def test_seed_data_loads(settings, db):
     from app.main import init_database
+
     init_database(db, settings, force=True, with_seed=True)
     with db.tx() as conn:
         n = conn.execute("SELECT count(*) AS n FROM task").fetchone()["n"]

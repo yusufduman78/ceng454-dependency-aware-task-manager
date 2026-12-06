@@ -82,8 +82,9 @@ class Api:
         return r.json()
 
     def depend(self, user: dict, task_id: int, prereq_id: int):
-        return self.call(user, "POST", f"/api/tasks/{task_id}/dependencies",
-                         json={"depends_on_task_id": prereq_id})
+        return self.call(
+            user, "POST", f"/api/tasks/{task_id}/dependencies", json={"depends_on_task_id": prereq_id}
+        )
 
 
 @pytest.fixture()

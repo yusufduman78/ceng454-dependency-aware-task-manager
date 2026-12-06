@@ -33,24 +33,16 @@ def change_role(user_id: int, body: RoleIn, admin: AdminUser, db: DB) -> dict:
     with db.tx() as conn:
         # Serialize role changes so two admins cannot demote each other at once.
         conn.execute("LOCK TABLE app_user IN SHARE ROW EXCLUSIVE MODE")
-        actor = conn.execute(
-            "SELECT role FROM app_user WHERE user_id = %s", (admin["user_id"],)
-        ).fetchone()
+        actor = conn.execute("SELECT role FROM app_user WHERE user_id = %s", (admin["user_id"],)).fetchone()
         if actor is None or actor["role"] != "admin":
             raise HTTPException(status.HTTP_403_FORBIDDEN, "Administrator role required")
-        target = conn.execute(
-            "SELECT user_id, role FROM app_user WHERE user_id = %s", (user_id,)
-        ).fetchone()
+        target = conn.execute("SELECT user_id, role FROM app_user WHERE user_id = %s", (user_id,)).fetchone()
         if target is None:
             raise HTTPException(status.HTTP_404_NOT_FOUND, "User not found")
         if target["role"] == "admin" and body.role != "admin":
-            admins = conn.execute(
-                "SELECT count(*) AS n FROM app_user WHERE role = 'admin'"
-            ).fetchone()["n"]
+            admins = conn.execute("SELECT count(*) AS n FROM app_user WHERE role = 'admin'").fetchone()["n"]
             if admins <= 1:
-                raise HTTPException(
-                    status.HTTP_400_BAD_REQUEST, "At least one administrator must remain"
-                )
+                raise HTTPException(status.HTTP_400_BAD_REQUEST, "At least one administrator must remain")
         return conn.execute(
             """
             UPDATE app_user SET role = %s WHERE user_id = %s
@@ -124,9 +116,7 @@ def _existing(conn) -> tuple[set[str], set[str]]:
     }
     indexes = {
         r["indexname"]
-        for r in conn.execute(
-            "SELECT indexname FROM pg_indexes WHERE schemaname = 'public'"
-        ).fetchall()
+        for r in conn.execute("SELECT indexname FROM pg_indexes WHERE schemaname = 'public'").fetchall()
     }
     return views, indexes
 
@@ -155,9 +145,7 @@ def _lookup(name: str):
 
 def _lock_ddl(conn, user_id: int) -> None:
     conn.execute("SELECT pg_advisory_xact_lock(454, 2)")
-    actor = conn.execute(
-        "SELECT role FROM app_user WHERE user_id = %s FOR SHARE", (user_id,)
-    ).fetchone()
+    actor = conn.execute("SELECT role FROM app_user WHERE user_id = %s FOR SHARE", (user_id,)).fetchone()
     if actor is None or actor["role"] != "admin":
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Administrator role required")
 
