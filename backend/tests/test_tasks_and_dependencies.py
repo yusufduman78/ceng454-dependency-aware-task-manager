@@ -134,6 +134,30 @@ def test_remove_dependency(api):
     assert r.status_code == 404
 
 
+
+def test_replace_dependency(api):
+    alice, _, pid = _setup(api)
+    a, c = api.task(alice, pid, "A"), api.task(alice, pid, "C")
+    b = api.task(alice, pid, "B", depends_on=[a["task_id"]])
+    url = f"/api/tasks/{b['task_id']}/dependencies/{a['task_id']}"
+    r = api.call(alice, "PATCH", url, json={"depends_on_task_id": c["task_id"]})
+    assert r.status_code == 200, r.text
+    def prerequisites():
+        task = api.call(alice, "GET", f"/api/tasks/{b['task_id']}").json()
+        return [p["task_id"] for p in task["prerequisites"]]
+    assert prerequisites() == [c["task_id"]]
+
+    missing = f"/api/tasks/{a['task_id']}/dependencies/{b['task_id']}"
+    assert api.call(alice, "PATCH", missing, json={"depends_on_task_id": c["task_id"]}).status_code == 404
+
+    # A rejected replacement rolls back the removal of the old link.
+    d = api.task(alice, pid, "D", depends_on=[b["task_id"]])
+    url = f"/api/tasks/{b['task_id']}/dependencies/{c['task_id']}"
+    r = api.call(alice, "PATCH", url, json={"depends_on_task_id": d["task_id"]})
+    assert r.status_code == 409 and "cycle" in r.json()["detail"]
+    assert prerequisites() == [c["task_id"]]
+
+
 def test_filters(api, today):
     alice, bob, pid = _setup(api)
     yesterday = str(today - timedelta(days=1))

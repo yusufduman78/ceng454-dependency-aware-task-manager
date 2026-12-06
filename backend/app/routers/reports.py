@@ -22,7 +22,7 @@ _SUMMARY_SQL = """
                           / NULLIF(count(*), 0), 1), 0) AS percent_done,
            COALESCE(sum(t.estimated_days) FILTER (WHERE t.status <> 'done'), 0) AS remaining_days
     FROM task t
-    WHERE t.project_id = %s
+    WHERE t.project_id = %s AND t.archived_at IS NULL
 """
 
 _WORKLOAD_SQL = """
@@ -35,6 +35,7 @@ _WORKLOAD_SQL = """
     FROM project_member m
     JOIN app_user u ON u.user_id = m.user_id
     LEFT JOIN task t ON t.project_id = m.project_id AND t.assignee_id = m.user_id
+        AND t.archived_at IS NULL
     WHERE m.project_id = %s
     GROUP BY u.user_id, u.username, u.full_name
     ORDER BY open_estimated_days DESC, u.full_name
@@ -49,7 +50,7 @@ _BLOCKED_SQL = """
     JOIN task_dependency d ON d.task_id = t.task_id
     JOIN task p ON p.task_id = d.depends_on_task_id AND p.status <> 'done'
     LEFT JOIN app_user a ON a.user_id = t.assignee_id
-    WHERE t.project_id = %s AND t.status <> 'done'
+    WHERE t.project_id = %s AND t.status <> 'done' AND t.archived_at IS NULL
     GROUP BY t.task_id, a.full_name
     ORDER BY t.deadline NULLS LAST, t.task_id
 """
@@ -63,6 +64,7 @@ _OVERDUE_SQL = """
     FROM task t
     LEFT JOIN app_user a ON a.user_id = t.assignee_id
     WHERE t.project_id = %s AND t.status <> 'done' AND t.deadline < current_date
+      AND t.archived_at IS NULL
     ORDER BY days_overdue DESC, t.task_id
 """
 
@@ -72,7 +74,7 @@ _UPCOMING_SQL = """
            a.full_name AS assignee_name
     FROM task t
     LEFT JOIN app_user a ON a.user_id = t.assignee_id
-    WHERE t.project_id = %s AND t.status <> 'done'
+    WHERE t.project_id = %s AND t.status <> 'done' AND t.archived_at IS NULL
       AND t.deadline BETWEEN current_date AND current_date + 7
     ORDER BY t.deadline, t.task_id
 """
@@ -97,7 +99,7 @@ def project_graph(project_id: int, user: CurrentUser, db: DB) -> dict:
         project_access(conn, project_id, user)
         nodes = conn.execute(
             """
-            SELECT t.task_id, t.title, t.status, t.priority, t.deadline,
+            SELECT t.task_id, t.title, t.status, t.priority, t.deadline, t.archived_at,
                    COALESCE(t.status <> 'done' AND t.deadline < current_date, false) AS is_overdue,
                    (t.status <> 'done' AND EXISTS (
                        SELECT 1 FROM task_dependency d JOIN task p ON p.task_id = d.depends_on_task_id

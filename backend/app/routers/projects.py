@@ -16,7 +16,7 @@ _PROJECT_SUMMARY_SQL = """
            count(t.task_id) FILTER (WHERE t.status <> 'done' AND t.deadline < current_date) AS overdue_count
     FROM project p
     JOIN app_user o ON o.user_id = p.owner_id
-    LEFT JOIN task t ON t.project_id = p.project_id
+    LEFT JOIN task t ON t.project_id = p.project_id AND t.archived_at IS NULL
 """
 
 
@@ -30,9 +30,10 @@ def _members(conn, project_id: int) -> list[dict]:
         JOIN app_user u ON u.user_id = m.user_id
         JOIN project p ON p.project_id = m.project_id
         LEFT JOIN task t ON t.project_id = m.project_id AND t.assignee_id = m.user_id
+            AND t.archived_at IS NULL
         WHERE m.project_id = %s
         GROUP BY u.user_id, u.username, u.full_name, m.joined_at, p.owner_id
-        ORDER BY is_owner DESC, u.full_name
+        ORDER BY is_owner DESC, u.username
         """,
         (project_id,),
     ).fetchall()
@@ -66,7 +67,7 @@ def list_projects(user: CurrentUser, db: DB) -> list[dict]:
             WHERE EXISTS (SELECT 1 FROM project_member m
                           WHERE m.project_id = p.project_id AND m.user_id = %s)
             GROUP BY p.project_id, o.username, o.full_name
-            ORDER BY p.created_at DESC
+            ORDER BY p.created_at DESC, p.project_id DESC
             """,
             (user["user_id"],),
         ).fetchall()
@@ -108,7 +109,7 @@ def get_project(project_id: int, user: CurrentUser, db: DB) -> dict:
 @router.patch("/projects/{project_id}")
 def update_project(project_id: int, body: ProjectPatch, user: CurrentUser, db: DB) -> dict:
     with db.tx() as conn:
-        project_access(conn, project_id, user, owner=True)
+        project_access(conn, project_id, user, owner=True, lock=True)
         return conn.execute(
             """
             UPDATE project
@@ -124,7 +125,7 @@ def update_project(project_id: int, body: ProjectPatch, user: CurrentUser, db: D
 @router.delete("/projects/{project_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_project(project_id: int, user: CurrentUser, db: DB) -> None:
     with db.tx() as conn:
-        project_access(conn, project_id, user, owner=True)
+        project_access(conn, project_id, user, owner=True, lock=True)
         conn.execute("DELETE FROM project WHERE project_id = %s", (project_id,))
 
 
@@ -149,7 +150,7 @@ def transfer_ownership(project_id: int, body: OwnerTransferIn, user: CurrentUser
 @router.post("/projects/{project_id}/members", status_code=status.HTTP_201_CREATED)
 def add_member(project_id: int, body: MemberIn, user: CurrentUser, db: DB) -> list[dict]:
     with db.tx() as conn:
-        project_access(conn, project_id, user, owner=True)
+        project_access(conn, project_id, user, owner=True, lock=True)
         target = conn.execute(
             "SELECT user_id FROM app_user WHERE lower(username) = lower(%s)",
             (body.username.strip(),),
@@ -169,10 +170,17 @@ def add_member(project_id: int, body: MemberIn, user: CurrentUser, db: DB) -> li
         return _members(conn, project_id)
 
 
+@router.get("/projects/{project_id}/members")
+def list_members(project_id: int, user: CurrentUser, db: DB) -> list[dict]:
+    with db.tx() as conn:
+        project_access(conn, project_id, user)
+        return _members(conn, project_id)
+
+
 @router.delete("/projects/{project_id}/members/{member_id}")
 def remove_member(project_id: int, member_id: int, user: CurrentUser, db: DB) -> list[dict]:
     with db.tx() as conn:
-        project = project_access(conn, project_id, user, owner=True)
+        project = project_access(conn, project_id, user, owner=True, lock=True)
         if member_id == project["owner_id"]:
             raise HTTPException(status.HTTP_400_BAD_REQUEST, "The owner cannot be removed")
         # Tasks assigned to the member become unassigned through the FK action;

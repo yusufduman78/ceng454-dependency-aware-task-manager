@@ -252,7 +252,9 @@ def delay_impact(conn: psycopg.Connection, task_id: int, delay_days: int) -> lis
         parents[b].append(a)
 
     root = tasks[task_id]
-    finish = {task_id: (root["deadline"] or today) + timedelta(days=delay_days)}
+    root_date = root["deadline"] or today
+    finish = {task_id: root_date + timedelta(days=delay_days)}
+    baseline = {task_id: root_date}
     depth = {task_id: 0}
     for tid in _topological(ids, edges):
         if tid == task_id:
@@ -262,7 +264,9 @@ def delay_impact(conn: psycopg.Connection, task_id: int, delay_days: int) -> lis
             continue
         t = tasks[tid]
         earliest = max(finish[p] for p in ps) + timedelta(days=t["estimated_days"])
+        earliest_baseline = max(baseline[p] for p in ps) + timedelta(days=t["estimated_days"])
         finish[tid] = max(earliest, t["deadline"]) if t["deadline"] else earliest
+        baseline[tid] = max(earliest_baseline, t["deadline"]) if t["deadline"] else earliest_baseline
         depth[tid] = min(depth[p] for p in ps) + 1
 
     result = []
@@ -272,6 +276,8 @@ def delay_impact(conn: psycopg.Connection, task_id: int, delay_days: int) -> lis
         t = dict(tasks[tid])
         t["depth"] = d
         t["projected_finish"] = finish[tid]
+        t["baseline_finish"] = baseline[tid]
+        t["additional_delay_days"] = (finish[tid] - baseline[tid]).days
         t["slip_days"] = (finish[tid] - t["deadline"]).days if t["deadline"] else None
         t["misses_deadline"] = t["slip_days"] is not None and t["slip_days"] > 0
         result.append(t)

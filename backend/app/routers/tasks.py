@@ -133,7 +133,7 @@ def list_tasks(
 @router.post("/projects/{project_id}/tasks", status_code=status.HTTP_201_CREATED)
 def create_task(project_id: int, body: TaskIn, user: CurrentUser, db: DB) -> dict:
     with db.tx() as conn:
-        project_access(conn, project_id, user, lock=bool(body.depends_on))
+        project_access(conn, project_id, user, lock=True)
         _check_assignee(conn, project_id, body.assignee_id)
         row = conn.execute(
             """
@@ -199,8 +199,8 @@ def update_task(task_id: int, body: TaskPatch, user: CurrentUser, db: DB) -> dic
     changes = body.model_dump(exclude_unset=True)
     with db.tx() as conn:
         project_id = task_project_id(conn, task_id)
-        # Status changes depend on neighbouring tasks' status: serialize them per project.
-        project_access(conn, project_id, user, lock="status" in changes)
+        # Serialize task writes with membership and dependency changes.
+        project_access(conn, project_id, user, lock=True)
         current = conn.execute(
             "SELECT * FROM task WHERE task_id = %s FOR UPDATE", (task_id,)
         ).fetchone()
@@ -332,20 +332,36 @@ def remove_dependency(task_id: int, depends_on_task_id: int, user: CurrentUser, 
     with db.tx() as conn:
         project_id = task_project_id(conn, task_id)
         project_access(conn, project_id, user, lock=True)
-        removed = conn.execute(
-            """
-            DELETE FROM task_dependency d
-            USING task p
-            WHERE d.task_id = %s AND d.depends_on_task_id = %s AND p.task_id = d.depends_on_task_id
-            RETURNING p.title
-            """,
-            (task_id, depends_on_task_id),
-        ).fetchone()
-        if removed is None:
-            raise HTTPException(status.HTTP_404_NOT_FOUND, "Dependency not found")
-        _history(conn, task_id, user["user_id"], "dependency_removed", "prerequisite",
-                 f"#{depends_on_task_id} {removed['title']}", None)
+        _remove_dependency(conn, task_id, depends_on_task_id, user["user_id"])
         return fetch_task(conn, task_id)
+
+
+@router.patch("/tasks/{task_id}/dependencies/{depends_on_task_id}")
+def replace_dependency(
+    task_id: int, depends_on_task_id: int, body: DependencyIn, user: CurrentUser, db: DB
+) -> dict:
+    with db.tx() as conn:
+        project_id = task_project_id(conn, task_id)
+        project_access(conn, project_id, user, lock=True)
+        _remove_dependency(conn, task_id, depends_on_task_id, user["user_id"])
+        dep_service.add_dependency(conn, project_id, task_id, body.depends_on_task_id, user["user_id"])
+        return fetch_task(conn, task_id)
+
+
+def _remove_dependency(conn, task_id: int, depends_on_task_id: int, user_id: int) -> None:
+    removed = conn.execute(
+        """
+        DELETE FROM task_dependency d
+        USING task p
+        WHERE d.task_id = %s AND d.depends_on_task_id = %s AND p.task_id = d.depends_on_task_id
+        RETURNING p.title
+        """,
+        (task_id, depends_on_task_id),
+    ).fetchone()
+    if removed is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Dependency not found")
+    _history(conn, task_id, user_id, "dependency_removed", "prerequisite",
+             f"#{depends_on_task_id} {removed['title']}", None)
 
 
 @router.get("/tasks/{task_id}/impact")
