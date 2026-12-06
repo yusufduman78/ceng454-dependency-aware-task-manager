@@ -1,0 +1,81 @@
+name: Checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend and database
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      # Same files as the README setup, with throwaway passwords for this run.
+      - name: Create the local .env files
+        run: |
+          bootstrap_password=$(openssl rand -hex 16)
+          app_password=$(openssl rand -hex 16)
+          echo "::add-mask::$bootstrap_password"
+          echo "::add-mask::$app_password"
+          printf 'POSTGRES_PASSWORD=%s\nDTM_APP_PASSWORD=%s\n' "$bootstrap_password" "$app_password" > .env
+          sed "s/REPLACE_ME/$app_password/g" backend/.env.example > backend/.env
+
+      - name: Start PostgreSQL 16 with pgAudit
+        run: docker compose up -d --build --wait
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install the backend
+        working-directory: backend
+        run: uv sync --locked
+
+      - name: Lint
+        working-directory: backend
+        run: uv run --locked ruff check app tests
+
+      - name: Test
+        working-directory: backend
+        run: uv run --locked pytest
+
+      - name: Check pgAudit output
+        run: |
+          docker compose logs db > db.log
+          grep -Eq 'AUDIT: SESSION,[0-9]+,[0-9]+,DDL,CREATE TABLE,' db.log
+          grep -Eq 'AUDIT: SESSION,[0-9]+,[0-9]+,WRITE,INSERT,TABLE,public.task_dependency,' db.log
+
+      - name: Show the database log
+        if: failure()
+        run: docker compose logs db | tail -n 200
+
+  frontend:
+    name: Frontend
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - run: npm ci
+      - run: npm test
+      - run: npm run lint
+      - run: npm run build

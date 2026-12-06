@@ -71,6 +71,8 @@ npm run lint
 npm run build
 ```
 
+The [Checks workflow](.github/workflows/checks.yml) runs the same commands on every pull request and push to `main`. It uses the Docker database from `docker-compose.yml` and also confirms that pgAudit logged DDL and data changes.
+
 ## Project layout
 
 | Directory | Contents |
