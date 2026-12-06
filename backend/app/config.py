@@ -47,12 +47,10 @@ class Settings:
 
 def get_settings() -> Settings:
     return Settings(
-        database_url=os.environ.get(
-            "DATABASE_URL", "postgresql://dtm:dtm_dev_password@localhost:5433/dtm"
-        ),
+        database_url=os.environ.get("DATABASE_URL", ""),
         session_hours=int(os.environ.get("SESSION_HOURS", "12")),
         auto_init_db=_bool("AUTO_INIT_DB", True),
-        seed_demo_data=_bool("SEED_DEMO_DATA", True),
+        seed_demo_data=_bool("SEED_DEMO_DATA", False),
         cors_origins=tuple(
             o.strip()
             for o in os.environ.get(

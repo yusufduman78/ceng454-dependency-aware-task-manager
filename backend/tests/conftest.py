@@ -16,15 +16,15 @@ from app.db import Database
 from app.main import create_app, init_database
 from app.security import hash_password
 
-TEST_DB_URL = os.environ.get(
-    "TEST_DATABASE_URL", "postgresql://dtm:dtm_dev_password@localhost:5433/dtm_test"
-)
+TEST_DB_URL = os.environ.get("TEST_DATABASE_URL")
 PASSWORD = "secret123"
 _HASH = hash_password(PASSWORD, iterations=1_000)  # fast hash for tests
 
 
 @pytest.fixture(scope="session")
 def settings():
+    if not TEST_DB_URL or get_settings().database_url == TEST_DB_URL:
+        pytest.fail("Set TEST_DATABASE_URL to a separate, disposable PostgreSQL database.")
     return replace(get_settings(), database_url=TEST_DB_URL, auto_init_db=False, seed_demo_data=False)
 
 

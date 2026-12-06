@@ -24,11 +24,26 @@ log = logging.getLogger("dtm")
 
 def init_database(db: Database, settings: Settings, *, force: bool = False, with_seed: bool | None = None) -> bool:
     """Create the schema (and demo data) when it is missing or when ``force`` is set."""
-    if not force and db.schema_exists():
-        return False
-    db.apply_schema(settings.schema_path)
-    if settings.seed_demo_data if with_seed is None else with_seed:
-        with db.tx() as conn:
+    schema = settings.schema_path
+    with db.tx() as conn:
+        conn.execute("SELECT pg_advisory_xact_lock(454, 1)")
+        exists = conn.execute("SELECT to_regclass('public.app_user') IS NOT NULL AS ok").fetchone()
+        if not force and exists["ok"]:
+            ready = conn.execute(
+                """
+                SELECT EXISTS (SELECT 1 FROM pg_constraint
+                    WHERE conname = 'project_owner_member_fk'
+                      AND conrelid = 'public.project'::regclass) AS ok
+                """
+            ).fetchone()
+            if not ready["ok"]:
+                raise RuntimeError("Apply the database upgrade in database/README.md before startup.")
+            return False
+        if force:
+            conn.execute(schema.with_name("reset.sql").read_text(encoding="utf-8"))
+        for path in (schema, schema.with_name("auth-schema.sql"), schema.with_name("workflow-schema.sql")):
+            conn.execute(path.read_text(encoding="utf-8"))
+        if settings.seed_demo_data if with_seed is None else with_seed:
             seed(conn)
     return True
 
@@ -39,11 +54,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         db = Database(settings.database_url, timezone=settings.timezone)
-        db.open()
-        if settings.auto_init_db and init_database(db, settings):
-            log.warning("Database schema created%s", " with demo data" if settings.seed_demo_data else "")
-        app.state.db = db
         try:
+            db.open()
+            if settings.auto_init_db and init_database(db, settings):
+                log.info("Database schema created%s", " with demo data" if settings.seed_demo_data else "")
+            app.state.db = db
             yield
         finally:
             db.close()
@@ -65,12 +80,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def integrity_error(request: Request, exc: psycopg.errors.IntegrityError):
         # Constraint violations that slipped past API validation (for example a
         # concurrent change) become a 409 instead of a 500.
-        diag = exc.diag
-        log.info("Integrity error on %s: %s", request.url.path, diag.message_primary)
+        log.info("Integrity error on %s: %s", request.url.path, exc.diag.constraint_name)
         return JSONResponse(
             status_code=409,
-            content={"detail": diag.message_primary or "The change violates a data rule"},
+            content={"detail": "The change violates a data rule"},
         )
+
+    @app.exception_handler(psycopg.OperationalError)
+    async def database_unavailable(request: Request, exc: psycopg.OperationalError):
+        log.warning("Database unavailable on %s: %s", request.url.path, type(exc).__name__)
+        return JSONResponse(status_code=503, content={"detail": "Database unavailable"})
 
     @app.get("/api/health", tags=["health"])
     def health() -> dict:

@@ -3,11 +3,11 @@ services:
     build:
       context: ./database/docker
     image: dtm-postgres-pgaudit:16
-    container_name: dtm-db
     environment:
       POSTGRES_DB: dtm
-      POSTGRES_USER: dtm
-      POSTGRES_PASSWORD: dtm_dev_password
+      POSTGRES_USER: dtm_bootstrap
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the root .env file}
+      DTM_APP_PASSWORD: ${DTM_APP_PASSWORD:?Set DTM_APP_PASSWORD in the root .env file}
     command:
       - postgres
       - -c
@@ -20,11 +20,11 @@ services:
       - -c
       - pgaudit.log_parameter=off
     ports:
-      - "5433:5432"
+      - "127.0.0.1:5433:5432"
     volumes:
       - dtm-db-data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U dtm -d dtm"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U dtm -d dtm"]
       interval: 3s
       timeout: 3s
       retries: 20
