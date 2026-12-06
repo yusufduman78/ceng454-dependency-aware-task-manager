@@ -20,7 +20,8 @@ def list_users(admin: AdminUser, db: DB) -> list[dict]:
                    (SELECT count(*) FROM project_member m WHERE m.user_id = u.user_id) AS projects,
                    (SELECT count(*) FROM project p WHERE p.owner_id = u.user_id) AS owned_projects,
                    (SELECT count(*) FROM task t
-                     WHERE t.assignee_id = u.user_id AND t.status <> 'done') AS open_tasks
+                     WHERE t.assignee_id = u.user_id AND t.status <> 'done'
+                       AND t.archived_at IS NULL) AS open_tasks
             FROM app_user u
             ORDER BY u.role, u.username
             """
@@ -67,13 +68,17 @@ def overview(admin: AdminUser, db: DB) -> dict:
             SELECT (SELECT count(*) FROM app_user) AS users,
                    (SELECT count(*) FROM app_user WHERE role = 'admin') AS admins,
                    (SELECT count(*) FROM project) AS projects,
-                   (SELECT count(*) FROM task) AS tasks,
-                   (SELECT count(*) FROM task WHERE status = 'done') AS done_tasks,
+                   (SELECT count(*) FROM task WHERE archived_at IS NULL) AS tasks,
                    (SELECT count(*) FROM task
-                     WHERE status <> 'done' AND deadline < current_date) AS overdue_tasks,
+                     WHERE status = 'done' AND archived_at IS NULL) AS done_tasks,
+                   (SELECT count(*) FROM task
+                     WHERE status <> 'done' AND deadline < current_date
+                       AND archived_at IS NULL) AS overdue_tasks,
+                   -- An archived prerequisite still blocks, so only the waiting task is filtered.
                    (SELECT count(DISTINCT d.task_id)
                       FROM task_dependency d
                       JOIN task t ON t.task_id = d.task_id AND t.status <> 'done'
+                                 AND t.archived_at IS NULL
                       JOIN task p ON p.task_id = d.depends_on_task_id AND p.status <> 'done')
                        AS blocked_tasks,
                    (SELECT count(*) FROM task_dependency) AS dependencies
@@ -91,7 +96,7 @@ def overview(admin: AdminUser, db: DB) -> dict:
                                   / NULLIF(count(t.task_id), 0), 1), 0) AS percent_done
             FROM project p
             JOIN app_user o ON o.user_id = p.owner_id
-            LEFT JOIN task t ON t.project_id = p.project_id
+            LEFT JOIN task t ON t.project_id = p.project_id AND t.archived_at IS NULL
             GROUP BY p.project_id, p.name, o.username
             ORDER BY overdue DESC, tasks DESC, p.name
             """

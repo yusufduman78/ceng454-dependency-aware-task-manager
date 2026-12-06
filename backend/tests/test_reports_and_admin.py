@@ -64,6 +64,35 @@ def test_admin_overview(api):
     assert rep["recent_activity"][0]["change_type"] == "created"
 
 
+
+def test_admin_reports_ignore_archived_tasks(api, today):
+    admin, alice = api.make_user("root", role="admin"), api.make_user("alice")
+    pid = api.project(alice)
+    yesterday = str(today - timedelta(days=1))
+    gone = api.task(alice, pid, "Archived overdue", deadline=yesterday, assignee_id=alice["user_id"])
+    prereq = api.task(alice, pid, "Archived prerequisite")
+    waiting = api.task(alice, pid, "Waiting", depends_on=[prereq["task_id"]], assignee_id=alice["user_id"])
+    hidden = api.task(alice, pid, "Archived waiting", depends_on=[prereq["task_id"]])
+    for t in (gone, prereq, hidden):
+        assert api.call(alice, "DELETE", f"/api/tasks/{t['task_id']}").status_code == 204
+
+    rep = api.call(admin, "GET", "/api/admin/reports/overview").json()
+    assert rep["totals"]["tasks"] == 1 and rep["totals"]["overdue_tasks"] == 0
+    # The archived prerequisite is unfinished, so the active task stays blocked.
+    assert rep["totals"]["blocked_tasks"] == 1
+    assert rep["projects"][0]["tasks"] == 1 and rep["projects"][0]["overdue"] == 0
+    users = api.call(admin, "GET", "/api/admin/users").json()
+    assert next(u for u in users if u["username"] == "alice")["open_tasks"] == 1
+
+    def rows(view):
+        assert api.call(admin, "POST", f"/api/admin/ddl/{view}/create").status_code == 200
+        return api.call(admin, "GET", f"/api/admin/views/{view}").json()["rows"]
+    assert rows("report_project_progress")[0]["total_tasks"] == 1
+    workload = rows("report_user_workload")
+    assert next(r for r in workload if r["username"] == "alice")["open_tasks"] == 1
+    assert rows("report_overdue_tasks") == []
+    assert [r["task_id"] for r in rows("report_blocked_tasks")] == [waiting["task_id"]]
+
 def test_admin_ddl_create_query_drop_every_object(api):
     admin, alice = api.make_user("root", role="admin"), api.make_user("alice")
     pid = api.project(alice)
