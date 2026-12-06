@@ -91,7 +91,9 @@ def test_transitive_chains(api):
     d = api.task(owner, pid, "D", depends_on=[c["task_id"]])
     detail = api.call(owner, "GET", f"/api/tasks/{c['task_id']}").json()
     assert [(t["task_id"], t["depth"]) for t in detail["all_prerequisites"]] == [
-        (a["task_id"], 1), (b["task_id"], 1)]
+        (a["task_id"], 1),
+        (b["task_id"], 1),
+    ]
     assert [(t["task_id"], t["depth"]) for t in detail["all_dependents"]] == [(d["task_id"], 1)]
     up = api.call(owner, "GET", f"/api/tasks/{d['task_id']}").json()["all_prerequisites"]
     assert {t["task_id"]: t["depth"] for t in up} == {c["task_id"]: 1, a["task_id"]: 2, b["task_id"]: 2}
@@ -100,8 +102,9 @@ def test_transitive_chains(api):
 def test_my_tasks_across_projects(api, today):
     owner, member, pid = _setup(api)
     other = api.project(owner, "Second", members=(member,))
-    late = api.task(owner, pid, "Late", assignee_id=member["user_id"],
-                    deadline=str(today - timedelta(days=2)))
+    late = api.task(
+        owner, pid, "Late", assignee_id=member["user_id"], deadline=str(today - timedelta(days=2))
+    )
     api.task(owner, other, "Elsewhere", assignee_id=member["user_id"])
     finished = api.task(owner, other, "Finished", assignee_id=member["user_id"])
     _status(api, owner, finished["task_id"], "done")
@@ -109,7 +112,11 @@ def test_my_tasks_across_projects(api, today):
 
     mine = api.call(member, "GET", "/api/me/tasks").json()
     assert [t["title"] for t in mine] == ["Late", "Elsewhere"]
-    assert mine[0]["is_overdue"] and mine[0]["project_name"] == "Project" and mine[0]["task_id"] == late["task_id"]
+    assert (
+        mine[0]["is_overdue"]
+        and mine[0]["project_name"] == "Project"
+        and mine[0]["task_id"] == late["task_id"]
+    )
     with_done = api.call(member, "GET", "/api/me/tasks?include_done=true").json()
     assert {t["title"] for t in with_done} == {"Late", "Elsewhere", "Finished"}
 
@@ -120,7 +127,9 @@ def test_project_activity(api):
     _status(api, member, t["task_id"], "in_progress")
     feed = api.call(member, "GET", f"/api/projects/{pid}/activity").json()
     assert [(f["change_type"], f["changed_by_username"]) for f in feed] == [
-        ("updated", "member"), ("created", "owner")]
+        ("updated", "member"),
+        ("created", "owner"),
+    ]
     outsider = api.make_user("outsider")
     assert api.call(outsider, "GET", f"/api/projects/{pid}/activity").status_code == 403
 
@@ -130,18 +139,23 @@ def test_change_password_signs_out_other_sessions(api, client):
     other = client.post("/api/auth/login", json={"username": "pat", "password": "secret123"}).json()
     other_headers = {"Authorization": f"Bearer {other['token']}"}
 
-    r = api.call(user, "POST", "/api/auth/password",
-                 json={"current_password": "wrong", "new_password": "newpass1"})
+    r = api.call(
+        user, "POST", "/api/auth/password", json={"current_password": "wrong", "new_password": "newpass1"}
+    )
     assert r.status_code == 400
-    r = api.call(user, "POST", "/api/auth/password",
-                 json={"current_password": "secret123", "new_password": "123"})
+    r = api.call(
+        user, "POST", "/api/auth/password", json={"current_password": "secret123", "new_password": "123"}
+    )
     assert r.status_code == 422
-    r = api.call(user, "POST", "/api/auth/password",
-                 json={"current_password": "secret123", "new_password": "newpass1"})
+    r = api.call(
+        user, "POST", "/api/auth/password", json={"current_password": "secret123", "new_password": "newpass1"}
+    )
     assert r.status_code == 204
     assert api.call(user, "GET", "/api/auth/me").status_code == 200
     assert client.get("/api/auth/me", headers=other_headers).status_code == 401
-    assert client.post("/api/auth/login", json={"username": "pat", "password": "secret123"}).status_code == 401
+    assert (
+        client.post("/api/auth/login", json={"username": "pat", "password": "secret123"}).status_code == 401
+    )
     assert client.post("/api/auth/login", json={"username": "pat", "password": "newpass1"}).status_code == 200
 
 

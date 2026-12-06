@@ -20,7 +20,8 @@ def list_users(admin: AdminUser, db: DB) -> list[dict]:
                    (SELECT count(*) FROM project_member m WHERE m.user_id = u.user_id) AS projects,
                    (SELECT count(*) FROM project p WHERE p.owner_id = u.user_id) AS owned_projects,
                    (SELECT count(*) FROM task t
-                     WHERE t.assignee_id = u.user_id AND t.status <> 'done') AS open_tasks
+                     WHERE t.assignee_id = u.user_id AND t.status <> 'done'
+                       AND t.archived_at IS NULL) AS open_tasks
             FROM app_user u
             ORDER BY u.role, u.username
             """
@@ -32,24 +33,16 @@ def change_role(user_id: int, body: RoleIn, admin: AdminUser, db: DB) -> dict:
     with db.tx() as conn:
         # Serialize role changes so two admins cannot demote each other at once.
         conn.execute("LOCK TABLE app_user IN SHARE ROW EXCLUSIVE MODE")
-        actor = conn.execute(
-            "SELECT role FROM app_user WHERE user_id = %s", (admin["user_id"],)
-        ).fetchone()
+        actor = conn.execute("SELECT role FROM app_user WHERE user_id = %s", (admin["user_id"],)).fetchone()
         if actor is None or actor["role"] != "admin":
             raise HTTPException(status.HTTP_403_FORBIDDEN, "Administrator role required")
-        target = conn.execute(
-            "SELECT user_id, role FROM app_user WHERE user_id = %s", (user_id,)
-        ).fetchone()
+        target = conn.execute("SELECT user_id, role FROM app_user WHERE user_id = %s", (user_id,)).fetchone()
         if target is None:
             raise HTTPException(status.HTTP_404_NOT_FOUND, "User not found")
         if target["role"] == "admin" and body.role != "admin":
-            admins = conn.execute(
-                "SELECT count(*) AS n FROM app_user WHERE role = 'admin'"
-            ).fetchone()["n"]
+            admins = conn.execute("SELECT count(*) AS n FROM app_user WHERE role = 'admin'").fetchone()["n"]
             if admins <= 1:
-                raise HTTPException(
-                    status.HTTP_400_BAD_REQUEST, "At least one administrator must remain"
-                )
+                raise HTTPException(status.HTTP_400_BAD_REQUEST, "At least one administrator must remain")
         return conn.execute(
             """
             UPDATE app_user SET role = %s WHERE user_id = %s
@@ -67,13 +60,17 @@ def overview(admin: AdminUser, db: DB) -> dict:
             SELECT (SELECT count(*) FROM app_user) AS users,
                    (SELECT count(*) FROM app_user WHERE role = 'admin') AS admins,
                    (SELECT count(*) FROM project) AS projects,
-                   (SELECT count(*) FROM task) AS tasks,
-                   (SELECT count(*) FROM task WHERE status = 'done') AS done_tasks,
+                   (SELECT count(*) FROM task WHERE archived_at IS NULL) AS tasks,
                    (SELECT count(*) FROM task
-                     WHERE status <> 'done' AND deadline < current_date) AS overdue_tasks,
+                     WHERE status = 'done' AND archived_at IS NULL) AS done_tasks,
+                   (SELECT count(*) FROM task
+                     WHERE status <> 'done' AND deadline < current_date
+                       AND archived_at IS NULL) AS overdue_tasks,
+                   -- An archived prerequisite still blocks, so only the waiting task is filtered.
                    (SELECT count(DISTINCT d.task_id)
                       FROM task_dependency d
                       JOIN task t ON t.task_id = d.task_id AND t.status <> 'done'
+                                 AND t.archived_at IS NULL
                       JOIN task p ON p.task_id = d.depends_on_task_id AND p.status <> 'done')
                        AS blocked_tasks,
                    (SELECT count(*) FROM task_dependency) AS dependencies
@@ -91,7 +88,7 @@ def overview(admin: AdminUser, db: DB) -> dict:
                                   / NULLIF(count(t.task_id), 0), 1), 0) AS percent_done
             FROM project p
             JOIN app_user o ON o.user_id = p.owner_id
-            LEFT JOIN task t ON t.project_id = p.project_id
+            LEFT JOIN task t ON t.project_id = p.project_id AND t.archived_at IS NULL
             GROUP BY p.project_id, p.name, o.username
             ORDER BY overdue DESC, tasks DESC, p.name
             """
@@ -119,9 +116,7 @@ def _existing(conn) -> tuple[set[str], set[str]]:
     }
     indexes = {
         r["indexname"]
-        for r in conn.execute(
-            "SELECT indexname FROM pg_indexes WHERE schemaname = 'public'"
-        ).fetchall()
+        for r in conn.execute("SELECT indexname FROM pg_indexes WHERE schemaname = 'public'").fetchall()
     }
     return views, indexes
 
@@ -150,9 +145,7 @@ def _lookup(name: str):
 
 def _lock_ddl(conn, user_id: int) -> None:
     conn.execute("SELECT pg_advisory_xact_lock(454, 2)")
-    actor = conn.execute(
-        "SELECT role FROM app_user WHERE user_id = %s FOR SHARE", (user_id,)
-    ).fetchone()
+    actor = conn.execute("SELECT role FROM app_user WHERE user_id = %s FOR SHARE", (user_id,)).fetchone()
     if actor is None or actor["role"] != "admin":
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Administrator role required")
 

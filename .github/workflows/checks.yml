@@ -43,9 +43,11 @@ jobs:
         working-directory: backend
         run: uv sync --locked
 
-      - name: Lint
+      - name: Lint and check formatting
         working-directory: backend
-        run: uv run --locked ruff check app tests
+        run: |
+          uv run --locked ruff check app tests
+          uv run --locked ruff format --check app tests
 
       - name: Test
         working-directory: backend

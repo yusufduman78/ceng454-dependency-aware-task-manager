@@ -93,7 +93,7 @@ GROUP BY t.task_id, t.title, t.status
 ORDER BY depth, t.task_id
 ```
 
-Project reports use `count(*) FILTER (WHERE ...)` for progress and workload, and date arithmetic against `current_date` for overdue and upcoming work. The session time zone is set from `APP_TIMEZONE`, so "today" matches the team's calendar. Search uses `ILIKE` with escaped `%` and `_`.
+Project reports, the admin overview, and the predefined views count only tasks that are not archived. An archived prerequisite still blocks the tasks that wait for it. They use `count(*) FILTER (WHERE ...)` for progress and workload, and date arithmetic against `current_date` for overdue and upcoming work. The session time zone is set from `APP_TIMEZONE`, so "today" matches the team's calendar. Search uses `ILIKE` with escaped `%` and `_`.
 
 ## 5. Access control
 
@@ -108,6 +108,8 @@ Project reports use `count(*) FILTER (WHERE ...)` for progress and workload, and
 | Create or drop predefined views and indexes | Denied | Allowed |
 
 [`deps.py`](../backend/app/deps.py) resolves the session token to a user and checks membership or ownership with SQL on every protected request. Administrators have no implicit access to projects. The interface hides actions a user cannot perform, but the API repeats each check.
+
+Any signed-in user can search usernames and full names through `GET /api/users`. The member picker needs this so an owner can add someone who is not yet in any of their projects. It returns at most 20 matches, each with only the user ID, username, and full name.
 
 ### 5.2 Sessions and passwords
 
@@ -141,13 +143,15 @@ The system records changes at two levels:
 - **Application history.** `task_history` records who changed what, in the same transaction as the change. The task dialog and the project activity feed read it.
 - **pgAudit.** [`docker-compose.yml`](../docker-compose.yml) loads pgAudit with `pgaudit.log = ddl,write,role` and `pgaudit.log_relation = on`. Data changes, role changes, and administrative DDL appear in the PostgreSQL log. `pgaudit.log_parameter = off` keeps bound values out of the log, so password hashes and token digests are not written. The bootstrap script turns statement auditing off while it sets the application role's password.
 
+  Each dependency insert also logs an `UPDATE` on `project`. That is the cycle trigger's no-op update, which makes concurrent graph writers wait their turn (section 6), not a change to the project.
+
 ## 9. Verification
 
 Checked on 6 December 2026 on Windows 11 with Docker Desktop, PostgreSQL 16 with pgAudit, Python 3.12, and Node.js 24.
 
 | Check | Result |
 | --- | --- |
-| Backend tests, `uv run --locked pytest` | 38 passed on three consecutive runs |
+| Backend tests, `uv run --locked pytest` | 39 passed. The 38 tests at the time of the full walkthrough passed on three consecutive runs. |
 | Concurrent cycle rejection ([`test_concurrency.py`](../backend/tests/test_concurrency.py)) | Through the API, opposite links gave one `201` and one `409` with the cycle. Through direct inserts, the trigger rejected the second link with `task_dependency_no_cycle`. One link remained in both cases. |
 | Backend lint, `ruff check app tests` | No findings |
 | Frontend tests, ESLint, production build | 12 tests passed, no lint findings, build succeeded |
