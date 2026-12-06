@@ -79,6 +79,7 @@ _UPCOMING_SQL = """
     ORDER BY t.deadline, t.task_id
 """
 
+
 @router.get("/reports")
 def project_reports(project_id: int, user: CurrentUser, db: DB) -> dict:
     with db.tx() as conn:

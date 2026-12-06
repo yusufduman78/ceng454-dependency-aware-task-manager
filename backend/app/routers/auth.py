@@ -29,9 +29,7 @@ def _start_session(conn: psycopg.Connection, user_id: int) -> str:
         (token_digest(token), user_id, timedelta(hours=hours)),
     )
     # Housekeeping: drop this user's expired sessions.
-    conn.execute(
-        "DELETE FROM auth_session WHERE user_id = %s AND expires_at <= now()", (user_id,)
-    )
+    conn.execute("DELETE FROM auth_session WHERE user_id = %s AND expires_at <= now()", (user_id,))
     return token
 
 

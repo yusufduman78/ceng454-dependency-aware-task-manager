@@ -40,9 +40,7 @@ def _members(conn, project_id: int) -> list[dict]:
 
 
 @router.get("/users")
-def search_users(
-    user: CurrentUser, db: DB, q: str = Query(default="", max_length=40)
-) -> list[dict]:
+def search_users(user: CurrentUser, db: DB, q: str = Query(default="", max_length=40)) -> list[dict]:
     """Find users by username or name, e.g. to add them to a project."""
     pattern = "%" + q.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
     with db.tx() as conn:
@@ -97,8 +95,7 @@ def get_project(project_id: int, user: CurrentUser, db: DB) -> dict:
     with db.tx() as conn:
         project_access(conn, project_id, user)
         project = conn.execute(
-            _PROJECT_SUMMARY_SQL
-            + " WHERE p.project_id = %s GROUP BY p.project_id, o.username, o.full_name",
+            _PROJECT_SUMMARY_SQL + " WHERE p.project_id = %s GROUP BY p.project_id, o.username, o.full_name",
             (project_id,),
         ).fetchone()
         project["members"] = _members(conn, project_id)
@@ -141,9 +138,7 @@ def transfer_ownership(project_id: int, body: OwnerTransferIn, user: CurrentUser
             raise HTTPException(
                 status.HTTP_400_BAD_REQUEST, "Ownership can only be given to a project member"
             )
-        conn.execute(
-            "UPDATE project SET owner_id = %s WHERE project_id = %s", (body.user_id, project_id)
-        )
+        conn.execute("UPDATE project SET owner_id = %s WHERE project_id = %s", (body.user_id, project_id))
     return get_project(project_id, user, db)
 
 

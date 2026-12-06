@@ -22,7 +22,9 @@ from .seed import seed
 log = logging.getLogger("dtm")
 
 
-def init_database(db: Database, settings: Settings, *, force: bool = False, with_seed: bool | None = None) -> bool:
+def init_database(
+    db: Database, settings: Settings, *, force: bool = False, with_seed: bool | None = None
+) -> bool:
     """Create the schema (and demo data) when it is missing or when ``force`` is set."""
     schema = settings.schema_path
     with db.tx() as conn:

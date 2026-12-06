@@ -9,14 +9,20 @@ def test_password_hashing_roundtrip():
 
 
 def test_register_login_me_logout(client):
-    r = client.post("/api/auth/register",
-                    json={"username": "NewUser", "full_name": " New User ", "password": "pass1234"})
+    r = client.post(
+        "/api/auth/register", json={"username": "NewUser", "full_name": " New User ", "password": "pass1234"}
+    )
     assert r.status_code == 201, r.text
-    assert r.json()["user"] == {**r.json()["user"], "username": "newuser", "role": "regular",
-                                "full_name": "New User"}
+    assert r.json()["user"] == {
+        **r.json()["user"],
+        "username": "newuser",
+        "role": "regular",
+        "full_name": "New User",
+    }
 
-    dup = client.post("/api/auth/register",
-                      json={"username": "newuser", "full_name": "X", "password": "pass1234"})
+    dup = client.post(
+        "/api/auth/register", json={"username": "newuser", "full_name": "X", "password": "pass1234"}
+    )
     assert dup.status_code == 409
 
     bad = client.post("/api/auth/login", json={"username": "newuser", "password": "nope"})
@@ -71,18 +77,22 @@ def test_only_owner_manages_settings_and_membership(api):
     assert api.call(bob, "POST", f"/api/projects/{pid}/tasks", json={"title": "ok"}).status_code == 201
     # ...but not change settings, membership or delete the project.
     assert api.call(bob, "PATCH", f"/api/projects/{pid}", json={"name": "x"}).status_code == 403
-    assert api.call(bob, "POST", f"/api/projects/{pid}/members",
-                    json={"username": "carol"}).status_code == 403
+    assert (
+        api.call(bob, "POST", f"/api/projects/{pid}/members", json={"username": "carol"}).status_code == 403
+    )
     assert api.call(bob, "DELETE", f"/api/projects/{pid}").status_code == 403
 
     r = api.call(alice, "PATCH", f"/api/projects/{pid}", json={"name": "Renamed"})
     assert r.status_code == 200 and r.json()["name"] == "Renamed"
-    assert api.call(alice, "POST", f"/api/projects/{pid}/members",
-                    json={"username": "carol"}).status_code == 201
-    assert api.call(alice, "POST", f"/api/projects/{pid}/members",
-                    json={"username": "carol"}).status_code == 409
-    assert api.call(alice, "POST", f"/api/projects/{pid}/members",
-                    json={"username": "ghost"}).status_code == 404
+    assert (
+        api.call(alice, "POST", f"/api/projects/{pid}/members", json={"username": "carol"}).status_code == 201
+    )
+    assert (
+        api.call(alice, "POST", f"/api/projects/{pid}/members", json={"username": "carol"}).status_code == 409
+    )
+    assert (
+        api.call(alice, "POST", f"/api/projects/{pid}/members", json={"username": "ghost"}).status_code == 404
+    )
     assert api.call(alice, "DELETE", f"/api/projects/{pid}/members/{alice['user_id']}").status_code == 400
     r = api.call(alice, "DELETE", f"/api/projects/{pid}/members/{carol['user_id']}")
     assert r.status_code == 200 and {m["username"] for m in r.json()} == {"alice", "bob"}

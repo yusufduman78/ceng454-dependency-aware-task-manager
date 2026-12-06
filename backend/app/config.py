@@ -53,17 +53,11 @@ def get_settings() -> Settings:
         seed_demo_data=_bool("SEED_DEMO_DATA", False),
         cors_origins=tuple(
             o.strip()
-            for o in os.environ.get(
-                "CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173"
-            ).split(",")
+            for o in os.environ.get("CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173").split(",")
             if o.strip()
         ),
         # Dates such as 'today' and 'overdue' are evaluated in this time zone.
         timezone=os.environ.get("APP_TIMEZONE", "Europe/Istanbul"),
-        schema_path=Path(
-            os.environ.get("SCHEMA_PATH", str(REPO_DIR / "database" / "schema.sql"))
-        ),
-        frontend_dist=Path(
-            os.environ.get("FRONTEND_DIST", str(REPO_DIR / "frontend" / "dist"))
-        ),
+        schema_path=Path(os.environ.get("SCHEMA_PATH", str(REPO_DIR / "database" / "schema.sql"))),
+        frontend_dist=Path(os.environ.get("FRONTEND_DIST", str(REPO_DIR / "frontend" / "dist"))),
     )
