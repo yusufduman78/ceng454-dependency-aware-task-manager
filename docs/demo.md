@@ -16,6 +16,8 @@ uv run --locked python -m app.cli reset-db --demo
 uv run --locked uvicorn app.main:app
 ```
 
+On macOS or Linux, run the same commands but set the variable with `export VITE_DEMO_ACCOUNTS=true`.
+
 Open <http://127.0.0.1:8000> in two browser windows, one of them private, so you can sign in as two users at once. Every demo account uses the password `1234`.
 
 | Account | Role | Projects |
@@ -38,7 +40,7 @@ The board queries use joins, `EXISTS` subqueries for the blocked flag, and `ILIK
 
 ## 2. Dependencies and status rules (DML)
 
-1. Open *#4 Implement REST API* and try to move it to *In progress*. The API rejects the change because *#3 Write PostgreSQL schema* is not done.
+1. Open *#4 Implement REST API*. The dialog says the task is blocked, and the *In progress* and *Done* buttons are disabled because *#3 Write PostgreSQL schema* is not done. The API enforces the same rule: a direct `PATCH /api/tasks/4` with `{"status": "in_progress"}` returns `409` and names #3.
 2. Open *#3 Write PostgreSQL schema*. The *Dependencies* tab lists its prerequisite, the tasks waiting on it, and the full upstream and downstream chain from a recursive query.
 3. In the *Add a prerequisite* list, tasks that depend on #3 are disabled with *(depends on this task)*. The interface offers only links the API would accept.
 
@@ -85,6 +87,12 @@ Replace the link back to #3 the same way before the next step.
 
    ```powershell
    docker compose logs db | Select-String "AUDIT: SESSION" | Select-Object -Last 10
+   ```
+
+   On macOS or Linux:
+
+   ```sh
+   docker compose logs db | grep "AUDIT: SESSION" | tail -n 10
    ```
 
    The log contains `DDL,CREATE VIEW,VIEW,public.report_blocked_tasks`, the index statements, and `WRITE` entries for the dependency changes. Each new link also shows an `UPDATE` on `project`, which is the cycle trigger's no-op update that serializes graph writers. pgAudit does not log parameter values, so no password hashes or session tokens appear.
