@@ -22,25 +22,31 @@ export function AuthProvider({ children }) {
       .finally(() => setLoading(false))
   }, [clear])
 
-  const value = useMemo(() => {
-    const start = (session) => {
-      tokenStore.set(session.token)
-      setUser(session.user)
-    }
-    return {
+  const value = useMemo(
+    () => ({
       user,
       loading,
-      login: async (username, password) => start(await api.login(username, password)),
-      register: async (body) => start(await api.register(body)),
-      logout: async () => {
+      async login(username, password) {
+        const res = await api.login(username, password)
+        tokenStore.set(res.token)
+        setUser(res.user)
+      },
+      async register(body) {
+        const res = await api.register(body)
+        tokenStore.set(res.token)
+        setUser(res.user)
+      },
+      async logout() {
         try {
           await api.logout()
         } finally {
           clear()
         }
       },
-    }
-  }, [user, loading, clear])
+      refresh: () => api.me().then(setUser),
+    }),
+    [user, loading, clear],
+  )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

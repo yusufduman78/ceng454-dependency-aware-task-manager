@@ -2,6 +2,17 @@ import { useState } from 'react'
 import { useAuth } from '../auth.jsx'
 import { ErrorAlert } from '../components/ui.jsx'
 
+const DEMO_PASSWORD = '1234'
+// Demo data is opt-in, so production builds list the accounts only when asked to.
+const SHOW_DEMO = import.meta.env.DEV || import.meta.env.VITE_DEMO_ACCOUNTS === 'true'
+const TEAM = ['Ahmet Emir Coşkun', 'İshak Bedir Yorgancı', 'Yusuf Duman']
+
+const DEMO_USERS = [
+  ['aec', 'Owner of “CENG454 Course Project”'],
+  ['bob', 'Member'],
+  ['admin', 'Administrator'],
+]
+
 export default function LoginPage() {
   const { login, register } = useAuth()
   const [mode, setMode] = useState('login')
@@ -9,7 +20,7 @@ export default function LoginPage() {
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(false)
 
-  const set = (key) => (e) => setForm({ ...form, [key]: e.target.value })
+  const set = (k) => (e) => setForm({ ...form, [k]: e.target.value })
 
   async function submit(e) {
     e.preventDefault()
@@ -20,6 +31,7 @@ export default function LoginPage() {
       else await register(form)
     } catch (err) {
       setError(err)
+    } finally {
       setBusy(false)
     }
   }
@@ -56,33 +68,65 @@ export default function LoginPage() {
             {mode === 'register' && (
               <div className="mb-3">
                 <label className="form-label" htmlFor="full_name">Full name</label>
-                <input id="full_name" className="form-control" value={form.full_name} onChange={set('full_name')}
-                  required maxLength={100} autoComplete="name" />
+                <input id="full_name" className="form-control" value={form.full_name} onChange={set('full_name')} required maxLength={100} />
               </div>
             )}
             <div className="mb-3">
               <label className="form-label" htmlFor="username">Username</label>
-              <input id="username" className="form-control" value={form.username} onChange={set('username')}
-                required autoFocus autoComplete="username"
+              <input
+                id="username"
+                className="form-control"
+                value={form.username}
+                onChange={set('username')}
+                required
+                autoFocus
+                autoComplete="username"
                 pattern={mode === 'register' ? '[A-Za-z0-9_.]{3,40}' : undefined}
-                title={mode === 'register' ? '3–40 letters, digits, dots or underscores' : undefined} />
+                title={mode === 'register' ? '3–40 letters, digits, dots or underscores' : undefined}
+              />
             </div>
             <div className="mb-4">
               <label className="form-label" htmlFor="password">Password</label>
-              <input id="password" type="password" className="form-control" value={form.password}
-                onChange={set('password')} required maxLength={128}
+              <input
+                id="password"
+                type="password"
+                className="form-control"
+                value={form.password}
+                onChange={set('password')}
+                required
                 minLength={mode === 'register' ? 6 : undefined}
-                autoComplete={mode === 'login' ? 'current-password' : 'new-password'} />
-              {mode === 'register' && <div className="form-text">At least 6 characters.</div>}
+                autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+              />
             </div>
             <button className="btn btn-primary w-100" disabled={busy}>
               {busy && <span className="spinner-border spinner-border-sm me-2" />}
               {mode === 'login' ? 'Sign in' : 'Create account'}
             </button>
           </form>
+
+          {SHOW_DEMO && mode === 'login' && (
+            <div className="demo-box mt-4 small">
+              <div className="fw-semibold mb-1">
+                <i className="bi bi-info-circle me-1" />
+                Demo accounts (password <code>{DEMO_PASSWORD}</code>)
+              </div>
+              {DEMO_USERS.map(([u, desc]) => (
+                <button
+                  key={u}
+                  type="button"
+                  className="btn btn-link btn-sm p-0 me-3"
+                  onClick={() => setForm({ ...form, username: u, password: DEMO_PASSWORD })}
+                  title={desc}
+                >
+                  {u}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
         <div className="card-footer bg-transparent text-center small text-body-secondary py-3">
-          CENG454 Database Applications
+          <div className="fw-semibold">CENG454 Database Applications</div>
+          <div>{TEAM.join(' · ')}</div>
         </div>
       </div>
     </div>

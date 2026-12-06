@@ -1,0 +1,179 @@
+import { useEffect, useState } from 'react'
+import { api } from '../api.js'
+import { PRIORITIES, STATUSES, statusInfo } from '../lib/format.js'
+import { useToast } from './feedback.jsx'
+import { Avatar, DeadlineText, ErrorAlert, PriorityBadge, Spinner } from './ui.jsx'
+
+const EMPTY_FILTERS = { q: '', priority: '', assignee: '', blocked: false, overdue: false }
+
+function TaskCard({ task, onOpen, onDragStart }) {
+  return (
+    <div
+      className={`card task-card border-0 shadow-sm mb-2 ${task.is_blocked ? 'is-blocked' : ''} ${task.is_overdue ? 'is-overdue' : ''}`}
+      draggable
+      onDragStart={(e) => onDragStart(e, task)}
+      onClick={() => onOpen(task.task_id)}
+      role="button"
+      tabIndex={0}
+      onKeyDown={(e) => e.key === 'Enter' && onOpen(task.task_id)}
+    >
+      <div className="card-body p-3">
+        <div className="d-flex justify-content-between align-items-start gap-2 mb-1">
+          <span className="small text-body-tertiary">#{task.task_id}</span>
+          <PriorityBadge priority={task.priority} />
+        </div>
+        <div className={`fw-semibold mb-2 ${task.status === 'done' ? 'text-decoration-line-through text-body-secondary' : ''}`}>
+          {task.title}
+        </div>
+        <div className="d-flex flex-wrap gap-1 mb-2">
+          {task.is_blocked && (
+            <span className="badge text-bg-danger-subtle border border-danger-subtle text-danger-emphasis">
+              <i className="bi bi-lock-fill me-1" />
+              Blocked by {task.open_prerequisite_count}
+            </span>
+          )}
+          {task.prerequisite_count > 0 && !task.is_blocked && task.status !== 'done' && (
+            <span className="badge text-bg-success-subtle text-success-emphasis">
+              <i className="bi bi-unlock me-1" />
+              Ready
+            </span>
+          )}
+          {task.dependent_count > 0 && (
+            <span className="badge text-bg-light border text-body-secondary" title="Tasks waiting on this one">
+              <i className="bi bi-diagram-2 me-1" />
+              {task.dependent_count} waiting
+            </span>
+          )}
+        </div>
+        <div className="d-flex justify-content-between align-items-center small">
+          <DeadlineText deadline={task.deadline} status={task.status} />
+          {task.assignee_name ? <Avatar name={task.assignee_name} size={24} /> : <span className="text-body-tertiary"><i className="bi bi-person-dash" /></span>}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export default function BoardView({ project, version, reload, openTask }) {
+  const [tasks, setTasks] = useState(null)
+  const [filters, setFilters] = useState(EMPTY_FILTERS)
+  const [error, setError] = useState(null)
+  const [dragOver, setDragOver] = useState(null)
+  const toast = useToast()
+
+  useEffect(() => {
+    let alive = true
+    const handle = setTimeout(() => {
+      api
+        .tasks(project.project_id, {
+          q: filters.q,
+          priority: filters.priority,
+          assignee_id: filters.assignee && filters.assignee !== 'none' ? filters.assignee : undefined,
+          unassigned: filters.assignee === 'none' ? true : undefined,
+          blocked: filters.blocked ? true : undefined,
+          overdue: filters.overdue ? true : undefined,
+        })
+        .then((t) => alive && setTasks(t))
+        .catch((e) => alive && setError(e))
+    }, 150)
+    return () => {
+      alive = false
+      clearTimeout(handle)
+    }
+  }, [project.project_id, filters, version])
+
+  const filtered = JSON.stringify(filters) !== JSON.stringify(EMPTY_FILTERS)
+
+  function onDragStart(e, task) {
+    e.dataTransfer.setData('text/plain', String(task.task_id))
+    e.dataTransfer.effectAllowed = 'move'
+  }
+
+  async function onDrop(e, status) {
+    e.preventDefault()
+    setDragOver(null)
+    const id = Number(e.dataTransfer.getData('text/plain'))
+    const task = tasks?.find((t) => t.task_id === id)
+    if (!task || task.status === status) return
+    try {
+      setError(null)
+      await api.updateTask(id, { status })
+      toast(`#${id} moved to ${statusInfo(status).label}`)
+      reload()
+    } catch (err) {
+      setError(err)
+    }
+  }
+
+  return (
+    <>
+      <div className="card border-0 shadow-sm mb-3">
+        <div className="card-body py-2 d-flex flex-wrap align-items-center gap-2">
+          <div className="input-group input-group-sm" style={{ maxWidth: 260 }}>
+            <span className="input-group-text"><i className="bi bi-search" /></span>
+            <input className="form-control" placeholder="Search tasks" value={filters.q}
+              onChange={(e) => setFilters({ ...filters, q: e.target.value })} aria-label="Search tasks" />
+          </div>
+          <select className="form-select form-select-sm w-auto" value={filters.priority} aria-label="Priority filter"
+            onChange={(e) => setFilters({ ...filters, priority: e.target.value })}>
+            <option value="">Any priority</option>
+            {PRIORITIES.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
+          </select>
+          <select className="form-select form-select-sm w-auto" value={filters.assignee} aria-label="Assignee filter"
+            onChange={(e) => setFilters({ ...filters, assignee: e.target.value })}>
+            <option value="">Anyone</option>
+            <option value="none">Unassigned</option>
+            {project.members.map((m) => <option key={m.user_id} value={m.user_id}>{m.full_name}</option>)}
+          </select>
+          <input type="checkbox" className="btn-check" id="f-blocked" checked={filters.blocked}
+            onChange={(e) => setFilters({ ...filters, blocked: e.target.checked })} />
+          <label className="btn btn-sm btn-outline-danger" htmlFor="f-blocked"><i className="bi bi-lock me-1" />Blocked</label>
+          <input type="checkbox" className="btn-check" id="f-overdue" checked={filters.overdue}
+            onChange={(e) => setFilters({ ...filters, overdue: e.target.checked })} />
+          <label className="btn btn-sm btn-outline-warning" htmlFor="f-overdue"><i className="bi bi-alarm me-1" />Overdue</label>
+          {filtered && (
+            <button className="btn btn-sm btn-link" onClick={() => setFilters(EMPTY_FILTERS)}>Clear filters</button>
+          )}
+          <span className="ms-auto small text-body-secondary d-none d-lg-inline">
+            <i className="bi bi-arrows-move me-1" />Drag cards between columns to change status
+          </span>
+        </div>
+      </div>
+
+      <ErrorAlert error={error} onClose={() => setError(null)} />
+      {!tasks ? (
+        <Spinner />
+      ) : (
+        <div className="row g-3">
+          {STATUSES.map((s) => {
+            const col = tasks.filter((t) => t.status === s.value)
+            return (
+              <div className="col-12 col-lg-4" key={s.value}>
+                <div
+                  className={`board-column rounded-3 p-2 ${dragOver === s.value ? 'drag-over' : ''}`}
+                  onDragOver={(e) => {
+                    e.preventDefault()
+                    setDragOver(s.value)
+                  }}
+                  onDragLeave={() => setDragOver(null)}
+                  onDrop={(e) => onDrop(e, s.value)}
+                  data-status={s.value}
+                >
+                  <div className="d-flex align-items-center justify-content-between px-2 py-1 mb-2">
+                    <span className="fw-semibold">
+                      <i className={`bi ${s.icon} text-${s.color} me-2`} />
+                      {s.label}
+                    </span>
+                    <span className="badge text-bg-light border">{col.length}</span>
+                  </div>
+                  {col.map((t) => <TaskCard key={t.task_id} task={t} onOpen={openTask} onDragStart={onDragStart} />)}
+                  {col.length === 0 && <div className="text-center small text-body-tertiary py-4">No tasks</div>}
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      )}
+    </>
+  )
+}

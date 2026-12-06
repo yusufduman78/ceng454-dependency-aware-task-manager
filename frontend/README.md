@@ -1,29 +1,25 @@
 # Frontend
 
-React and Bootstrap interface for the task manager. The project board, dependency views, reports, and administration screens are added as their API slices land. The setup and visual style start from Ahmet's [prototype interface](https://github.com/yusufduman78/ceng454-dependency-aware-task-manager/pull/14).
+React and Bootstrap interface: home page with your tasks, task board, task details and dependencies, dependency graph, reports, activity feed, and administration.
 
-## Current screens
-
-- **Sign in and create account** use `POST /api/auth/login` and `POST /api/auth/register`. The session token is kept in `localStorage`. An expired or revoked session returns to the sign-in page.
-- **Projects** lists the projects you belong to with `GET /api/projects` and creates one with `POST /api/projects`. You become the owner and first member.
-- **Project details** reads `GET /api/projects/{project_id}`. A non-member sees the API's "Project membership required" message. Only the owner sees **Edit**, which calls `PATCH`, and **Delete**, which asks for the project name before calling `DELETE /api/projects/{project_id}`.
-- **Members** lists the project's members for every member. The owner can add a member by username and remove members other than themself.
-
-## Run locally
-
-Use Node.js 20 or newer. Start the API on port 8000 as described in the [backend README](../backend/README.md), then run the following from this directory.
-
-```sh
-npm ci
-npm run dev
+```powershell
+npm install
+npm run dev      # http://localhost:5173, forwards /api to http://127.0.0.1:8000
+npm test         # unit tests (vitest)
+npm run lint     # ESLint with the React hooks rules
+npm run build    # production build in dist/, served by the API at http://127.0.0.1:8000
 ```
 
-Open `http://localhost:5173`. Vite forwards `/api` requests to `http://127.0.0.1:8000`.
+| Path | Purpose |
+| --- | --- |
+| `src/api.js` | Fetch wrapper with the session token |
+| `src/auth.jsx` | Signed-in user context |
+| `src/pages/` | Sign-in, home (projects and my tasks), project workspace, administration |
+| `src/components/` | Board, task detail modal, dependency graph, reports, activity, members and settings |
+| `src/components/feedback.jsx` | Confirmation dialogs and toast notifications |
+| `src/lib/graph.js` | Layered graph layout with routed long edges, and reachability |
+| `src/lib/format.js` | Labels, dates, and history text |
 
-## Checks
+The interface hides actions a user cannot perform, but the API checks every permission itself.
 
-```sh
-npm run lint
-npm test
-npm run build
-```
+The sign-in page lists the demo accounts in `npm run dev`. Production builds list them only when built with `VITE_DEMO_ACCOUNTS=true`, as in the [demo walkthrough](../docs/demo.md#prepare).

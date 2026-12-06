@@ -6,12 +6,15 @@ import 'bootstrap-icons/font/bootstrap-icons.min.css'
 import './styles.css'
 import App from './App.jsx'
 import { AuthProvider } from './auth.jsx'
+import { FeedbackProvider } from './components/feedback.jsx'
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <BrowserRouter>
       <AuthProvider>
-        <App />
+        <FeedbackProvider>
+          <App />
+        </FeedbackProvider>
       </AuthProvider>
     </BrowserRouter>
   </StrictMode>,

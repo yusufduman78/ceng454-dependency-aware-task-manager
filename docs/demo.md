@@ -1,0 +1,128 @@
+# Demo walkthrough
+
+This script shows the course requirements in about 15 minutes. It uses the demo data, so run it against a disposable database. Finish the [setup in the README](../README.md#running-locally) first.
+
+## Prepare
+
+The reset replaces every table in the database named by `DATABASE_URL` in `backend/.env`.
+
+```powershell
+docker compose up -d --wait
+cd frontend
+$env:VITE_DEMO_ACCOUNTS = 'true'   # lists the demo accounts on the sign-in page
+npm run build
+cd ../backend
+uv run --locked python -m app.cli reset-db --demo
+uv run --locked uvicorn app.main:app
+```
+
+Open <http://127.0.0.1:8000> in two browser windows, one of them private, so you can sign in as two users at once. Every demo account uses the password `1234`.
+
+| Account | Role | Projects |
+| --- | --- | --- |
+| `aec` | regular | Owner of *CENG454 Course Project*, member of *Mobile App Redesign* |
+| `bob` | regular | Member of *CENG454 Course Project* |
+| `carol` | regular | Member of both projects |
+| `dave` | regular | Owner of *Mobile App Redesign* |
+| `admin` | admin | Member of *CENG454 Course Project* |
+
+Deadlines are relative to the day of the reset. The figures below assume the demo runs on that day and that the steps run in order.
+
+## 1. Projects and the board (DQL)
+
+1. Sign in as `aec`. The home page lists both projects and four open tasks assigned to `aec`, all of them blocked.
+2. Open *CENG454 Course Project*. The board shows 10 tasks. Blocked cards show how many prerequisites they wait for, and *Write PostgreSQL schema* is two days overdue.
+3. Use the filters. *Overdue* leaves one task, and searching `api` leaves *Implement REST API*.
+
+The board queries use joins, `EXISTS` subqueries for the blocked flag, and `ILIKE` with escaped wildcards for search.
+
+## 2. Dependencies and status rules (DML)
+
+1. Open *#4 Implement REST API* and try to move it to *In progress*. The API rejects the change because *#3 Write PostgreSQL schema* is not done.
+2. Open *#3 Write PostgreSQL schema*. The *Dependencies* tab lists its prerequisite, the tasks waiting on it, and the full upstream and downstream chain from a recursive query.
+3. In the *Add a prerequisite* list, tasks that depend on #3 are disabled with *(depends on this task)*. The interface offers only links the API would accept.
+
+## 3. Cycle rejection under concurrent edits
+
+1. In window A as `aec`, open *#8 Configure pgAudit logging*. Leave the dialog open.
+2. In window B, sign in as `bob`, open *#4 Implement REST API*, and add *#8 Configure pgAudit logging* as a prerequisite.
+3. Back in window A, the list still offers #4, because the dialog loaded before bob's change. Select *#4 Implement REST API* and click *Link*.
+4. The API rejects the link and shows the cycle: *#8 Configure pgAudit logging → #4 Implement REST API → #8 Configure pgAudit logging*.
+
+![Cycle rejected in the task dialog](images/cycle-rejection.png)
+
+Each dependency write locks the project row before it checks for a cycle, so two requests cannot both pass the check. The `task_dependency_no_cycle` trigger repeats the check for writes that bypass the API. [`test_concurrency.py`](../backend/tests/test_concurrency.py) holds a lock until two writers are waiting, then confirms that exactly one link survives, through the API and through direct inserts.
+
+In window B, remove the #8 prerequisite from #4 before continuing so the later figures match.
+
+## 4. Replace a prerequisite
+
+1. In window A, reopen #8. Click *Replace* next to *#3 Write PostgreSQL schema*.
+2. Choose *#2 Design ER diagram* and click *Replace*. #8 is no longer blocked because #2 is done.
+3. The *History* tab shows the removed and added links with `aec` as the actor. The API removes and adds the link in one transaction. A rejected replacement keeps the original link.
+
+Replace the link back to #3 the same way before the next step.
+
+## 5. Delay impact and reports
+
+1. Open #3 and choose *Delay impact*. Enter 10 days and click *Analyze impact*.
+2. All six downstream tasks finish later. *#4 Implement REST API* and *#5 Add role-based access control* move by seven days, #5 ends eight days past its deadline, and *#8 Configure pgAudit logging* moves by five days.
+3. Open the *Reports* tab. It shows 20% done (2 of 10), six blocked tasks, one overdue task, 29 days of remaining work, and a 19-day critical path from #3 through #4, #7, and #9 to #10.
+4. *Dependency graph* draws the same chain. *Activity* lists the changes made during the demo.
+
+## 6. Access control
+
+1. In window B as `bob`, open <http://127.0.0.1:8000/admin>. The app returns to the home page, and the API answers `403` to every `/api/admin` request.
+2. Open <http://127.0.0.1:8000/projects/2>. The page shows *You are not a member of this project*.
+3. Sign in as `admin` and open the same project URL. The administrator is denied too, because administrators have no implicit access to projects.
+
+## 7. Administrative DDL and pgAudit
+
+1. As `admin`, open *Administration → Views & indexes*.
+2. Click *CREATE VIEW* on *Blocked tasks*, then *Show rows*. The view lists the blocked tasks across all projects.
+3. Click *CREATE INDEX* and then *DROP INDEX* on *Open tasks by deadline* (`idx_task_deadline_open`).
+4. Show the audit entries in a terminal:
+
+   ```powershell
+   docker compose logs db | Select-String "AUDIT: SESSION" | Select-Object -Last 10
+   ```
+
+   The log contains `DDL,CREATE VIEW,VIEW,public.report_blocked_tasks`, the index statements, and `WRITE` entries for the dependency changes. Each new link also shows an `UPDATE` on `project`, which is the cycle trigger's no-op update that serializes graph writers. pgAudit does not log parameter values, so no password hashes or session tokens appear.
+
+5. *Users & roles* changes a user's application role. The API refuses to demote the last administrator.
+
+## 8. SQL in psql
+
+To show representative SQL directly, open a session as the application role inside the container.
+
+```powershell
+docker compose exec db psql -U dtm -d dtm
+```
+
+```sql
+-- Everything #10 waits for, directly or transitively.
+WITH RECURSIVE chain (task_id, depth) AS (
+    SELECT depends_on_task_id, 1 FROM task_dependency WHERE task_id = 10
+  UNION
+    SELECT d.depends_on_task_id, c.depth + 1
+    FROM task_dependency d JOIN chain c ON d.task_id = c.task_id
+)
+SELECT t.task_id, t.title, t.status, min(c.depth) AS depth
+FROM chain c JOIN task t USING (task_id)
+GROUP BY t.task_id, t.title, t.status
+ORDER BY depth, t.task_id;
+
+-- The trigger rejects a cycle even outside the API.
+INSERT INTO task_dependency (project_id, task_id, depends_on_task_id) VALUES (1, 3, 10);
+```
+
+The insert fails with `Dependency would create a cycle` and constraint `task_dependency_no_cycle`.
+
+## Reset after the demo
+
+```powershell
+cd backend
+uv run --locked python -m app.cli reset-db --demo
+```
+
+To return to an empty database, run `reset-db` without `--demo`, then create the administrator again with `create-admin`.

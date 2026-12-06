@@ -1,60 +1,53 @@
 # Backend
 
-FastAPI connects to PostgreSQL through a psycopg connection pool. Use a local PostgreSQL server, Python 3.12 or newer, and `uv`.
+FastAPI application, psycopg connections, and parameterized SQL. Authorization follows the [role and project access rules](../docs/project-scope.md#role-based-access-control).
 
-## Run locally
+## Setup
 
-From the repository root, create an empty database or use one your local PostgreSQL role can access. Set `DATABASE_URL` to its connection string.
+Copy [`.env.example`](.env.example) to `backend/.env` and set the `dtm` password in both URLs, as described in the [README](../README.md#configure-and-run). The API does not start without `DATABASE_URL`, and the tests refuse to run unless `TEST_DATABASE_URL` names a different database.
 
-```sh
-createdb ceng454_backend
-export DATABASE_URL=postgresql:///ceng454_backend
-cd backend
-uv sync --locked
-uv run --locked uvicorn app.main:app
+```powershell
+uv sync --locked                                       # creates backend/.venv
+uv run --locked uvicorn app.main:app --reload          # http://127.0.0.1:8000, docs at /docs
+uv run --locked pytest                                 # tests against TEST_DATABASE_URL
+uv run --locked ruff check app tests                   # lint
+uv run --locked python -m app.cli create-admin NAME "Full Name"   # first administrator
+uv run --locked python -m app.cli reset-db --demo      # replace all data with demo data
 ```
 
-In PowerShell, set the variable with `$env:DATABASE_URL = "postgresql://localhost/ceng454_backend"` and use the same `uv` commands. Set the connection string to match your local PostgreSQL credentials and network or socket settings.
+`reset-db` drops every table in `DATABASE_URL`, so use it only on a disposable database. Without `--demo` it leaves an empty schema. `APP_TIMEZONE` (default `Europe/Istanbul`) decides what "today" and "overdue" mean in SQL. When `frontend/dist` exists (after `npm run build`), the API also serves the web interface.
 
-Open `http://127.0.0.1:8000/docs` for the API documentation. Call `GET /api/health` to run `SELECT 1`. The endpoint returns HTTP 200 with `{"status":"ok"}` when PostgreSQL responds, or HTTP 503 if it cannot get a working connection. An empty database is enough for this check.
+## Structure
 
-## Sign in and use protected routes
+| Path | Purpose |
+| --- | --- |
+| `app/main.py` | App factory, schema creation under an advisory lock, error handling, serving the built interface |
+| `app/db.py` | Connection pool; `db.tx()` gives one connection inside one transaction |
+| `app/deps.py` | Session authentication, admin check, and project membership/ownership checks |
+| `app/routers/` | `auth`, `projects` (members, ownership), `tasks` (dependencies, impact, my tasks, activity), `reports`, `admin` |
+| `app/services/dependencies.py` | Cycle detection, transitive chains, delay propagation, and critical path |
+| `app/admin_objects.py` | Catalog of predefined views and indexes that admins can create or drop |
+| `app/cli.py` | `create-admin` and `reset-db` commands |
+| `app/seed.py` | Demo data with deadlines relative to today |
+| `tests/` | pytest suite against the `dtm_test` database, including concurrent cycle checks |
 
-On an empty local database, apply the core schema and then the session table from the repository root.
+## API overview
 
-```sh
-psql -X -v ON_ERROR_STOP=1 --single-transaction -d "$DATABASE_URL" \
-  -f database/schema.sql -f database/auth-schema.sql
-```
+| Area | Endpoints |
+| --- | --- |
+| Auth | `POST /api/auth/login`, `/register`, `/logout`, `/password`; `GET /api/auth/me` |
+| Projects | `GET /api/users`; `GET/POST /api/projects`; `GET/PATCH/DELETE /api/projects/{id}`; `GET/POST /api/projects/{id}/members`, `DELETE /api/projects/{id}/members/{user}`, `POST /api/projects/{id}/owner` |
+| Tasks | `GET/POST /api/projects/{id}/tasks`; `GET/PATCH/DELETE /api/tasks/{id}`; `POST /api/tasks/{id}/dependencies`, `PATCH/DELETE /api/tasks/{id}/dependencies/{prerequisite}`; `GET /api/tasks/{id}/impact`; `GET /api/me/tasks` |
+| Reports | `GET /api/projects/{id}/reports`, `/graph`, `/activity` |
+| Admin | `GET /api/admin/users`, `PATCH /api/admin/users/{id}/role`, `GET /api/admin/reports/overview`, `GET /api/admin/ddl`, `POST /api/admin/ddl/{name}/create`, `/drop`, `GET /api/admin/views/{name}` |
 
-If `database/schema.sql` is pending review, use the version in [schema PR #16](https://github.com/yusufduman78/ceng454-dependency-aware-task-manager/pull/16).
+The full, interactive reference is at `/docs` while the API runs.
 
-```sh
-git fetch origin pull/16/head
-git show FETCH_HEAD:database/schema.sql | \
-  psql -X -v ON_ERROR_STOP=1 --single-transaction -d "$DATABASE_URL" \
-    -f - -f database/auth-schema.sql
-```
+## Notes
 
-Use `POST /api/auth/register` with `username`, `full_name`, and `password` to create a regular account. Registration and `POST /api/auth/login` return a session token and the public user fields. In Swagger UI, enter the token using **Authorize**, then call `GET /api/auth/me`. The token expires after 12 hours. `POST /api/auth/logout` revokes the current token.
-
-The operator of a local database can bootstrap the first admin after registering an account. Replace `course_admin` with that account's username.
-
-```sql
-UPDATE app_user
-SET role = 'admin'
-WHERE username = 'course_admin';
-```
-
-An admin can list accounts with `GET /api/admin/users` and set an account's role with `PATCH /api/admin/users/{user_id}/role`. Sessions read the current role from PostgreSQL on each protected request.
-
-Any signed-in account can create a project with `POST /api/projects`, sending `name` and an optional `description`. The API inserts the project with the caller as owner and adds the caller's membership in the same transaction. `GET /api/projects` lists the projects the caller belongs to, newest first, with the owner's username and the caller's join time. Admins see only the projects they belong to.
-
-A project member can read `GET /api/projects/{project_id}` and list members with `GET /api/projects/{project_id}/members`, owner first. The owner can do the following:
-
-- Update the name or description with `PATCH /api/projects/{project_id}`.
-- Add a member by username with `POST /api/projects/{project_id}/members`, sending `{"username": "..."}`. An unknown username returns 404 and an existing member returns 409.
-- Remove a member with `DELETE /api/projects/{project_id}/members/{user_id}`. The owner cannot be removed. The removed user's task assignments in that project are cleared by the schema's foreign key.
-- Delete the project with `DELETE /api/projects/{project_id}`. Its tasks, dependency links, history, and memberships are removed by `ON DELETE CASCADE`.
-
-These rules apply to admins too. A non-member gets 403 and an unknown project returns 404.
+- Every request runs its statements in one transaction and commits only if the whole request succeeds. Task changes and their history rows are written together.
+- Sessions are random 64-character tokens. `auth_session` stores only their SHA-256 digests. Passwords are hashed with PBKDF2-SHA256 (600,000 iterations) from the standard library. Changing the password signs out the user's other sessions.
+- Every task, dependency, and membership write locks the project row first, so concurrent requests cannot each pass a check and together break a rule, such as creating a cycle. The `task_dependency_no_cycle` trigger also serializes graph writers that bypass the API.
+- Role changes and administrative DDL recheck the caller's role inside the write transaction.
+- Recursive SQL with `UNION` finds the reachable part of the dependency graph. Shortest cycle paths, delay propagation and the critical path are then computed over that small subgraph in Python, which keeps dense graphs fast (enumerating every path in SQL grows exponentially).
+- Administrators can run only the DDL statements in `app/admin_objects.py`. The request names an object from that catalog and no request text reaches the SQL.
