@@ -48,8 +48,11 @@ The board queries use joins, `EXISTS` subqueries for the blocked flag, and `ILIK
 2. In window B, sign in as `bob`, open *#4 Implement REST API*, and add *#8 Configure pgAudit logging* as a prerequisite.
 3. Back in window A, the list still offers #4, because the dialog loaded before bob's change. Select *#4 Implement REST API* and click *Link*.
 4. The API rejects the link and shows the cycle: *#8 Configure pgAudit logging → #4 Implement REST API → #8 Configure pgAudit logging*.
+5. Click *Show in graph*. The dependency graph outlines #8 and #4 in red, draws bob's link from #8 to #4, and runs the rejected link back underneath as a dashed line. *Clear* returns to the normal graph.
 
 ![Cycle rejected in the task dialog](images/cycle-rejection.png)
+
+![The rejected cycle highlighted in the dependency graph](images/cycle-graph.png)
 
 Each dependency write locks the project row before it checks for a cycle, so two requests cannot both pass the check. The `task_dependency_no_cycle` trigger repeats the check for writes that bypass the API. [`test_concurrency.py`](../backend/tests/test_concurrency.py) holds a lock until two writers are waiting, then confirms that exactly one link survives, through the API and through direct inserts.
 
@@ -67,7 +70,7 @@ Replace the link back to #3 the same way before the next step.
 
 1. Open #3 and choose *Delay impact*. Enter 10 days and click *Analyze impact*.
 2. All six downstream tasks finish later. *#4 Implement REST API* and *#5 Add role-based access control* move by seven days, #5 ends eight days past its deadline, and *#8 Configure pgAudit logging* moves by five days.
-3. Open the *Reports* tab. It shows 20% done (2 of 10), six blocked tasks, one overdue task, 29 days of remaining work, and a 19-day critical path from #3 through #4, #7, and #9 to #10.
+3. Open the *Reports* tab. The figures count up as the page opens: 20% done (2 of 10, also on the progress gauge), six blocked tasks, one overdue task, and 29 days of remaining work. The donut splits the 10 tasks into 2 done, 2 in progress, and 6 to do, and the critical path appears step by step as 19 days from #3 through #4, #7, and #9 to #10.
 4. *Dependency graph* draws the same chain. *Activity* lists the changes made during the demo.
 
 ## 6. Access control

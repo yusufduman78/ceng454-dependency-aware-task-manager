@@ -183,3 +183,23 @@ export function downstream(id, edges) {
 export function upstream(id, edges) {
   return downstream(id, edges.map((e) => ({ source: e.target, target: e.source })))
 }
+
+/**
+ * Splits a cycle reported by the API, such as [8, 4, 8], into graph edges.
+ * Each pair (a, b) reads "a depends on b", which the graph draws as b → a.
+ * The first pair is the rejected link; the rest already exist.
+ * Returns null unless the list is a closed path of at least three ids.
+ */
+export function cycleLinks(cycle) {
+  if (!Array.isArray(cycle) || cycle.length < 3 || cycle[0] !== cycle[cycle.length - 1]) return null
+  if (!cycle.every((id) => Number.isInteger(id))) return null
+  const pairs = cycle.slice(1).map((b, i) => ({ source: b, target: cycle[i] }))
+  return { rejected: pairs[0], existing: pairs.slice(1), nodes: new Set(cycle) }
+}
+
+/** Reads a `cycle` query value such as "8,4,8" into task ids. */
+export function parseCycleParam(value) {
+  if (!value) return null
+  const ids = value.split(',').map((s) => (/^\d+$/.test(s.trim()) ? Number(s) : NaN))
+  return ids.every(Number.isInteger) ? ids : null
+}

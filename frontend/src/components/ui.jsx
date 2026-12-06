@@ -1,6 +1,8 @@
 // Small shared UI pieces built on Bootstrap classes.
 import { useEffect, useId, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { daysUntil, formatDate, priorityInfo, relativeDeadline, statusInfo } from '../lib/format.js'
+import { AnimatedCounter } from '../arc/animated-counter.tsx'
 
 export function Spinner({ className = '' }) {
   return (
@@ -12,7 +14,8 @@ export function Spinner({ className = '' }) {
   )
 }
 
-export function ErrorAlert({ error, onClose }) {
+// `cycleHref`, given the rejected cycle's task ids, links to the graph that highlights it.
+export function ErrorAlert({ error, onClose, cycleHref }) {
   if (!error) return null
   const cycle = error.detail?.cycle
   return (
@@ -29,6 +32,11 @@ export function ErrorAlert({ error, onClose }) {
                 <span className="fw-semibold">#{t.task_id}</span> {t.title}
               </span>
             ))}
+            {cycleHref && (
+              <Link className="alert-link ms-2 text-nowrap" to={cycleHref(cycle.map((t) => t.task_id))}>
+                <i className="bi bi-diagram-3 me-1" />Show in graph
+              </Link>
+            )}
           </div>
         )}
       </div>
@@ -154,7 +162,8 @@ export function Modal({ title, onClose, children, footer, size = '', centered = 
   )
 }
 
-export function StatCard({ label, value, icon, tone = 'primary', hint }) {
+// A numeric value rolls into place like an odometer; text values render as is.
+export function StatCard({ label, value, suffix = '', icon, tone = 'primary', hint }) {
   return (
     <div className="card stat-card h-100 border-0 shadow-sm">
       <div className="card-body d-flex align-items-center gap-3">
@@ -162,7 +171,9 @@ export function StatCard({ label, value, icon, tone = 'primary', hint }) {
           <i className={`bi ${icon}`} />
         </div>
         <div>
-          <div className="fs-4 fw-semibold lh-1">{value}</div>
+          <div className="stat-value fs-4 fw-semibold lh-1">
+            {typeof value === 'number' ? <AnimatedCounter value={value} suffix={suffix} animateOnView /> : `${value}${suffix}`}
+          </div>
           <div className="small text-body-secondary">{label}</div>
           {hint && <div className="small text-body-tertiary">{hint}</div>}
         </div>

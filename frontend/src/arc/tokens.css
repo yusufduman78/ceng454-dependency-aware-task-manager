@@ -1,0 +1,43 @@
+/*
+ * Design tokens read by the Arc components in this folder, mapped to the
+ * app's Bootstrap palette. Only the tokens these components use are defined.
+ */
+:root {
+  --surface: #fff;
+  --surface-muted: #f1f3f9;
+  --foreground: var(--bs-body-color);
+  --text-secondary: var(--bs-secondary-color);
+  --text-muted: #6c757d;
+  --border: #e3e6ef;
+  --border-strong: #c9cedc;
+
+  --accent: #4f46e5;
+  --accent-strong: #3730a3;
+  --success: #198754;
+  --warning: #e8a300;
+  --danger: #dc3545;
+
+  --font-display: var(--bs-body-font-family);
+  --font-body: var(--bs-body-font-family);
+  --text-xs: .75rem;
+  --text-sm: .875rem;
+  --text-base: 1rem;
+  --text-2xl: 1.5rem;
+  --text-3xl: 1.875rem;
+  --tracking-display: -.02em;
+  --tracking-body: 0;
+  --leading-display: 1.1;
+  --leading-body: 1.4;
+
+  --space-2: .5rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --radius-control: .5rem;
+
+  --ease-standard: cubic-bezier(.22, 1, .36, 1);
+  --duration-instant: 120ms;
+  --duration-fast: 160ms;
+  --duration-standard: 240ms;
+  --duration-considered: 480ms;
+}

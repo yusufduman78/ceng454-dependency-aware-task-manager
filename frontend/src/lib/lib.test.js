@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { downstream, layoutGraph, routePath, upstream } from './graph.js'
+import { cycleLinks, downstream, layoutGraph, parseCycleParam, routePath, upstream } from './graph.js'
 import { daysUntil, describeHistory, relativeDeadline } from './format.js'
 
 const nodes = [1, 2, 3, 4, 5].map((task_id) => ({ task_id }))
@@ -84,5 +84,37 @@ describe('describeHistory', () => {
     expect(describeHistory({ change_type: 'updated', field_name: 'assignee', old_value: 'bob', new_value: null }))
       .toBe('changed assignee from bob to none')
     expect(describeHistory({ change_type: 'dependency_added', new_value: '#4' })).toBe('added prerequisite #4')
+  })
+})
+
+describe('cycleLinks', () => {
+  it('splits the API cycle into the rejected link and the existing path', () => {
+    // #8 wanted to depend on #4, but #4 already depends on #8.
+    const c = cycleLinks([8, 4, 8])
+    expect(c.rejected).toEqual({ source: 4, target: 8 })
+    expect(c.existing).toEqual([{ source: 8, target: 4 }])
+    expect([...c.nodes].sort()).toEqual([4, 8])
+  })
+
+  it('handles longer cycles', () => {
+    const c = cycleLinks([3, 10, 9, 4, 3])
+    expect(c.rejected).toEqual({ source: 10, target: 3 })
+    expect(c.existing).toEqual([
+      { source: 9, target: 10 },
+      { source: 4, target: 9 },
+      { source: 3, target: 4 },
+    ])
+  })
+
+  it('rejects anything that is not a closed path', () => {
+    expect(cycleLinks(null)).toBeNull()
+    expect(cycleLinks([8, 4])).toBeNull()
+    expect(cycleLinks([8, 4, 9])).toBeNull()
+  })
+
+  it('parses the query value', () => {
+    expect(parseCycleParam('8,4,8')).toEqual([8, 4, 8])
+    expect(parseCycleParam('8,x,8')).toBeNull()
+    expect(parseCycleParam('')).toBeNull()
   })
 })
