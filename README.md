@@ -28,6 +28,8 @@ A web application for the CENG454 Database Applications course (Fall 2026–2027
 
 Requirements: [Docker Desktop](https://www.docker.com/products/docker-desktop/), [uv](https://docs.astral.sh/uv/) (installs Python 3.12 if needed), and Node.js 20 or later. Python and JavaScript dependencies are installed inside the project (`backend/.venv`, `frontend/node_modules`).
 
+For an existing prototype database, [apply the task archive migration](database/README.md#existing-prototype-databases) before starting the updated backend.
+
 ### Run the application
 
 ```powershell

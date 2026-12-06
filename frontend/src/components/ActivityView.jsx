@@ -44,7 +44,7 @@ export default function ActivityView({ project, version, openTask }) {
                   <Avatar name={h.changed_by_name || '?'} size={22} />
                   <div className="small flex-grow-1">
                     <span className="fw-semibold">{h.changed_by_name || 'Someone'}</span>{' '}
-                    {h.change_type === 'created' ? 'created' : `${describeHistory(h)} on`}{' '}
+                    {h.field_name === 'archived_at' ? 'archived' : h.change_type === 'created' ? 'created' : `${describeHistory(h)} on`}{' '}
                     <button type="button" className="btn btn-link btn-sm p-0 align-baseline text-decoration-none" onClick={() => openTask(h.task_id)}>
                       #{h.task_id} {h.task_title}
                     </button>

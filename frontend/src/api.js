@@ -88,7 +88,7 @@ export const api = {
   createTask: (projectId, body) => request('POST', `/api/projects/${projectId}/tasks`, body),
   task: (id) => request('GET', `/api/tasks/${id}`),
   updateTask: (id, body) => request('PATCH', `/api/tasks/${id}`, body),
-  deleteTask: (id) => request('DELETE', `/api/tasks/${id}`),
+  archiveTask: (id) => request('DELETE', `/api/tasks/${id}`),
   addDependency: (id, dependsOn) =>
     request('POST', `/api/tasks/${id}/dependencies`, { depends_on_task_id: dependsOn }),
   removeDependency: (id, dependsOn) => request('DELETE', `/api/tasks/${id}/dependencies/${dependsOn}`),

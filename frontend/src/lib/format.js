@@ -81,6 +81,7 @@ export function describeHistory(h) {
       return `removed prerequisite ${h.old_value}`
     default:
       if (h.field_name === 'description') return 'edited the description'
+      if (h.field_name === 'archived_at') return 'archived the task'
       return `changed ${field} from ${show(h.old_value)} to ${show(h.new_value)}`
   }
 }

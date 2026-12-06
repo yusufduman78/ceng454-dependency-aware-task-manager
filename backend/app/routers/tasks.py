@@ -17,7 +17,7 @@ TASK_SELECT = """
     SELECT * FROM (
         SELECT t.task_id, t.project_id, t.title, t.description, t.status, t.priority,
                t.assignee_id, a.username AS assignee_username, a.full_name AS assignee_name,
-               t.deadline, t.estimated_days, t.created_at, t.updated_at, t.completed_at,
+               t.deadline, t.estimated_days, t.created_at, t.updated_at, t.completed_at, t.archived_at,
                t.created_by, pr.name AS project_name,
                (SELECT count(*) FROM task_dependency d WHERE d.task_id = t.task_id)
                    AS prerequisite_count,
@@ -94,10 +94,11 @@ def list_tasks(
     unassigned: bool = False,
     blocked: bool | None = None,
     overdue: bool | None = None,
+    archived: bool = False,
     q: str | None = Query(default=None, max_length=100),
 ) -> list[dict]:
-    where = ["x.project_id = %s"]
-    params: list = [project_id]
+    where = ["x.project_id = %s", "(x.archived_at IS NOT NULL) = %s"]
+    params: list = [project_id, archived]
     if status_:
         where.append("x.status = %s")
         params.append(status_)
@@ -298,23 +299,23 @@ def update_task(task_id: int, body: TaskPatch, user: CurrentUser, db: DB) -> dic
 
 
 @router.delete("/tasks/{task_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_task(task_id: int, user: CurrentUser, db: DB) -> None:
+def archive_task(task_id: int, user: CurrentUser, db: DB) -> None:
     with db.tx() as conn:
         project_id = task_project_id(conn, task_id)
         project_access(conn, project_id, user, lock=True)
-        # The links disappear with the task (ON DELETE CASCADE); keep a trace
-        # of that in each dependent task's history.
-        conn.execute(
+        archived = conn.execute(
             """
-            INSERT INTO task_history (task_id, changed_by, change_type, field_name, old_value)
-            SELECT d.task_id, %s, 'dependency_removed', 'prerequisite',
-                   '#' || t.task_id || ' ' || t.title || ' (deleted)'
-            FROM task_dependency d JOIN task t ON t.task_id = d.depends_on_task_id
-            WHERE d.depends_on_task_id = %s
+            UPDATE task SET archived_at = now()
+            WHERE project_id = %s AND task_id = %s AND archived_at IS NULL
+            RETURNING archived_at
             """,
-            (user["user_id"], task_id),
-        )
-        conn.execute("DELETE FROM task WHERE task_id = %s", (task_id,))
+            (project_id, task_id),
+        ).fetchone()
+        if archived is not None:
+            _history(
+                conn, task_id, user["user_id"], "updated", "archived_at",
+                new=archived["archived_at"].isoformat(),
+            )
 
 
 @router.post("/tasks/{task_id}/dependencies", status_code=status.HTTP_201_CREATED)
@@ -372,7 +373,7 @@ def my_tasks(user: CurrentUser, db: DB, include_done: bool = False) -> list[dict
     """Tasks assigned to the signed-in user across all of their projects."""
     sql = (
         TASK_SELECT
-        + " WHERE x.assignee_id = %s"
+        + " WHERE x.assignee_id = %s AND x.archived_at IS NULL"
         + ("" if include_done else " AND x.status <> 'done'")
         + f" ORDER BY x.is_overdue DESC, x.deadline NULLS LAST, {PRIORITY_ORDER}, x.task_id"
     )

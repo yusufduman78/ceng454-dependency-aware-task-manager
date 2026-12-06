@@ -127,10 +127,11 @@ export default function TaskModal({ taskId, project, graph, onClose, onChanged, 
   const load = useCallback(
     (resetForm = true) =>
       api.task(taskId).then((t) => {
+        if (t.project_id !== project.project_id) throw new Error('This task does not belong to this project.')
         setTask(t)
         if (resetForm) setForm(formFromTask(t))
       }),
-    [taskId],
+    [taskId, project.project_id],
   )
 
   useEffect(() => {
@@ -187,27 +188,30 @@ export default function TaskModal({ taskId, project, graph, onClose, onChanged, 
     onClose()
   }
 
-  async function remove() {
-    const waiting = task.dependents.length
+  async function archive() {
     const ok = await confirm({
-      title: 'Delete task',
+      title: 'Archive task',
       body: (
         <>
-          Delete <strong>#{task.task_id} {task.title}</strong>?
-          {waiting > 0 && ` ${waiting} task(s) waiting on it will lose this prerequisite.`} This cannot be undone.
+          Move <strong>#{task.task_id} {task.title}</strong> to the project Archive?
+          You can still open it there and see its history.
+          If this task is unfinished, tasks that depend on it will still be blocked.
+          {dirty && ' Unsaved changes will be discarded.'}
         </>
       ),
-      confirmLabel: 'Delete task',
-      danger: true,
+      confirmLabel: 'Archive task',
     })
     if (!ok) return
+    setBusy(true)
+    setError(null)
     try {
-      await api.deleteTask(taskId)
-      toast(`Task #${taskId} deleted`)
+      await api.archiveTask(taskId)
+      toast(`Task #${taskId} moved to Archive`)
       onChanged()
       onClose()
     } catch (err) {
       setError(err)
+      setBusy(false)
     }
   }
 
@@ -247,6 +251,12 @@ export default function TaskModal({ taskId, project, graph, onClose, onChanged, 
                 </span>
               )}
             </div>
+            {task.archived_at && (
+              <div className="alert alert-secondary py-2 small">
+                <i className="bi bi-archive me-1" aria-hidden="true" />
+                Archived <time dateTime={task.archived_at}>{formatDateTime(task.archived_at)}</time>
+              </div>
+            )}
             {task.is_blocked && (
               <div className="alert alert-danger py-2 small">
                 <i className="bi bi-lock-fill me-1" />
@@ -296,10 +306,12 @@ export default function TaskModal({ taskId, project, graph, onClose, onChanged, 
                 </div>
               </div>
               <div className="d-flex justify-content-between align-items-center gap-2">
-                <button type="button" className="btn btn-sm btn-outline-danger" onClick={remove} disabled={busy}>
-                  <i className="bi bi-trash me-1" />Delete
-                </button>
-                <div className="d-flex align-items-center gap-2">
+                {!task.archived_at && (
+                  <button type="button" className="btn btn-sm btn-outline-secondary" onClick={archive} disabled={busy}>
+                    <i className="bi bi-archive me-1" aria-hidden="true" />Archive task
+                  </button>
+                )}
+                <div className="d-flex align-items-center gap-2 ms-auto">
                   {dirty && (
                     <>
                       <span className="small text-warning-emphasis">Unsaved changes</span>
@@ -326,8 +338,8 @@ export default function TaskModal({ taskId, project, graph, onClose, onChanged, 
                 ['history', 'bi-clock-history', `History (${task.history.length})`],
               ].map(([k, icon, label]) => (
                 <li className="nav-item" key={k}>
-                  <button type="button" className={`nav-link ${tab === k ? 'active' : ''}`} onClick={() => setTab(k)}>
-                    <i className={`bi ${icon} me-1`} />{label}
+                  <button type="button" className={`nav-link ${tab === k ? 'active' : ''}`} aria-pressed={tab === k} onClick={() => setTab(k)}>
+                    <i className={`bi ${icon} me-1`} aria-hidden="true" />{label}
                   </button>
                 </li>
               ))}

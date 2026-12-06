@@ -43,15 +43,44 @@ def test_cannot_reopen_task_whose_dependents_started(api):
     assert api.call(owner, "GET", f"/api/tasks/{b['task_id']}").json()["is_blocked"] is True
 
 
-def test_deleting_prerequisite_is_recorded_on_dependents(api):
+def test_archive_preserves_history_and_unfinished_prerequisites(api):
+    owner, member, pid = _setup(api)
+    design = api.task(owner, pid, "Design", assignee_id=owner["user_id"])
+    build = api.task(owner, pid, "Build", depends_on=[design["task_id"]])
+    design_url = f"/api/tasks/{design['task_id']}"
+    build_url = f"/api/tasks/{build['task_id']}"
+    tasks_url = f"/api/projects/{pid}/tasks"
+
+    for _ in range(2):
+        assert api.call(owner, "DELETE", design_url).status_code == 204
+    assert [task["task_id"] for task in api.call(member, "GET", tasks_url).json()] == [build["task_id"]]
+    archive = api.call(member, "GET", f"{tasks_url}?archived=true").json()
+    assert [task["task_id"] for task in archive] == [design["task_id"]]
+    assert api.call(owner, "GET", "/api/me/tasks?include_done=true").json() == []
+
+    details = api.call(member, "GET", design_url).json()
+    assert details["archived_at"] == archive[0]["archived_at"] and details["archived_at"] is not None
+    assert [event["change_type"] for event in details["history"]] == ["updated", "created"]
+    assert details["history"][0]["field_name"] == "archived_at"
+    assert details["history"][0]["changed_by_username"] == owner["username"]
+
+    dependent = api.call(member, "GET", build_url).json()
+    assert [task["task_id"] for task in dependent["prerequisites"]] == [design["task_id"]]
+    assert dependent["is_blocked"] is True
+    assert _status(api, member, design["task_id"], "done").status_code == 200
+    assert api.call(member, "GET", build_url).json()["is_blocked"] is False
+
+
+def test_archive_requires_project_membership(api):
     owner, _, pid = _setup(api)
-    a = api.task(owner, pid, "Design")
-    b = api.task(owner, pid, "Build", depends_on=[a["task_id"]])
-    assert api.call(owner, "DELETE", f"/api/tasks/{a['task_id']}").status_code == 204
-    detail = api.call(owner, "GET", f"/api/tasks/{b['task_id']}").json()
-    assert detail["prerequisites"] == [] and detail["is_blocked"] is False
-    assert detail["history"][0]["change_type"] == "dependency_removed"
-    assert "Design (deleted)" in detail["history"][0]["old_value"]
+    outsider = api.make_user("outsider", role="admin")
+    task = api.task(owner, pid, "Design")
+    task_url = f"/api/tasks/{task['task_id']}"
+    archive_url = f"/api/projects/{pid}/tasks?archived=true"
+    assert api.call(outsider, "DELETE", task_url).status_code == 403
+    assert api.call(owner, "DELETE", task_url).status_code == 204
+    assert api.call(outsider, "GET", archive_url).status_code == 403
+    assert api.call(outsider, "GET", task_url).status_code == 403
 
 
 def test_transitive_chains(api):
