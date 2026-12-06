@@ -4,7 +4,7 @@ import { PRIORITIES, STATUSES, statusInfo } from '../lib/format.js'
 import { useToast } from './feedback.jsx'
 import { Avatar, DeadlineText, ErrorAlert, PriorityBadge, Spinner } from './ui.jsx'
 
-const EMPTY_FILTERS = { q: '', priority: '', assignee: '', blocked: false, overdue: false }
+const EMPTY_FILTERS = { q: '', priority: '', assignee: '', deadline: '', blocked: false, overdue: false }
 
 function TaskCard({ task, onOpen, onDragStart }) {
   return (
@@ -72,6 +72,8 @@ export default function BoardView({ project, version, reload, openTask }) {
           unassigned: filters.assignee === 'none' ? true : undefined,
           blocked: filters.blocked ? true : undefined,
           overdue: filters.overdue ? true : undefined,
+          due_within: filters.deadline && filters.deadline !== 'none' ? filters.deadline : undefined,
+          no_deadline: filters.deadline === 'none' ? true : undefined,
         })
         .then((t) => alive && setTasks(t))
         .catch((e) => alive && setError(e))
@@ -124,6 +126,13 @@ export default function BoardView({ project, version, reload, openTask }) {
             <option value="">Anyone</option>
             <option value="none">Unassigned</option>
             {project.members.map((m) => <option key={m.user_id} value={m.user_id}>{m.full_name}</option>)}
+          </select>
+          <select className="form-select form-select-sm w-auto" value={filters.deadline} aria-label="Deadline filter"
+            onChange={(e) => setFilters({ ...filters, deadline: e.target.value })}>
+            <option value="">Any deadline</option>
+            <option value="7">Due within 7 days</option>
+            <option value="30">Due within 30 days</option>
+            <option value="none">No deadline</option>
           </select>
           <input type="checkbox" className="btn-check" id="f-blocked" checked={filters.blocked}
             onChange={(e) => setFilters({ ...filters, blocked: e.target.checked })} />

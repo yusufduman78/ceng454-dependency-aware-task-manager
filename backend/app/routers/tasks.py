@@ -99,6 +99,8 @@ def list_tasks(
     unassigned: bool = False,
     blocked: bool | None = None,
     overdue: bool | None = None,
+    due_within: int | None = Query(default=None, ge=0, le=365),
+    no_deadline: bool = False,
     archived: bool = False,
     q: str | None = Query(default=None, max_length=100),
 ) -> list[dict]:
@@ -121,6 +123,12 @@ def list_tasks(
     if overdue is not None:
         where.append("x.is_overdue = %s")
         params.append(overdue)
+    if due_within is not None:
+        # current_date follows APP_TIMEZONE, the same "today" as the overdue filter.
+        where.append("x.deadline BETWEEN current_date AND current_date + %s")
+        params.append(due_within)
+    if no_deadline:
+        where.append("x.deadline IS NULL")
     if q and q.strip():
         pattern = "%" + q.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
         where.append("(x.title ILIKE %s OR x.description ILIKE %s)")
