@@ -10,43 +10,49 @@ Admins have no implicit access to projects they do not belong to.
 
 from __future__ import annotations
 
+import re
 from typing import Annotated, Any
 
 import psycopg
 from fastapi import Depends, Header, HTTPException, status
 
 from .db import Database, get_db
+from .security import token_digest
 
 User = dict[str, Any]
 
 
-def _token_from_header(authorization: str | None) -> str:
+def unauthorized(detail: str = "Valid session required") -> HTTPException:
+    return HTTPException(status.HTTP_401_UNAUTHORIZED, detail, headers={"WWW-Authenticate": "Bearer"})
+
+
+def _token_from_header(authorization: str | None) -> bytes:
     if not authorization or not authorization.lower().startswith("bearer "):
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Not signed in")
+        raise unauthorized()
     token = authorization[7:].strip()
-    if len(token) != 64:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid session token")
-    return token
+    if not re.fullmatch(r"[0-9a-f]{64}", token):
+        raise unauthorized()
+    return token_digest(token)
 
 
 def current_user(
     db: Annotated[Database, Depends(get_db)],
     authorization: Annotated[str | None, Header()] = None,
 ) -> User:
-    token = _token_from_header(authorization)
+    digest = _token_from_header(authorization)
     with db.tx() as conn:
         user = conn.execute(
             """
             SELECT u.user_id, u.username, u.full_name, u.role
             FROM auth_session s
             JOIN app_user u ON u.user_id = s.user_id
-            WHERE s.token = %s AND s.expires_at > now()
+            WHERE s.token_digest = %s AND s.expires_at > now()
             """,
-            (token,),
+            (digest,),
         ).fetchone()
     if user is None:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Session expired, please sign in again")
-    user["token"] = token
+        raise unauthorized("Session expired, please sign in again")
+    user["token_digest"] = digest
     return user
 
 
@@ -69,6 +75,8 @@ def project_access(
     ``lock`` takes a row lock on the project so that concurrent dependency
     changes in the same project are serialized (prevents racing cycle checks).
     """
+    if lock:
+        conn.execute("SELECT project_id FROM project WHERE project_id = %s FOR NO KEY UPDATE", (project_id,))
     row = conn.execute(
         """
         SELECT p.project_id, p.name, p.description, p.owner_id, p.created_at,
@@ -76,7 +84,7 @@ def project_access(
                        WHERE m.project_id = p.project_id AND m.user_id = %s) AS is_member
         FROM project p
         WHERE p.project_id = %s
-        """ + (" FOR UPDATE OF p" if lock else ""),
+        """,
         (user["user_id"], project_id),
     ).fetchone()
     if row is None:

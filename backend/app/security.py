@@ -8,7 +8,7 @@ import hmac
 import secrets
 
 _ALGORITHM = "pbkdf2_sha256"
-_ITERATIONS = 240_000
+_ITERATIONS = 600_000
 
 
 def hash_password(password: str, *, iterations: int = _ITERATIONS) -> str:
@@ -29,16 +29,19 @@ def verify_password(password: str, stored: str) -> bool:
         algorithm, iterations, salt_b64, digest_b64 = stored.split("$")
         if algorithm != _ALGORITHM:
             return False
-        salt = base64.b64decode(salt_b64)
-        expected = base64.b64decode(digest_b64)
+        salt = base64.b64decode(salt_b64, validate=True)
+        expected = base64.b64decode(digest_b64, validate=True)
         actual = hashlib.pbkdf2_hmac(
             "sha256", password.encode("utf-8"), salt, int(iterations)
         )
-    except (ValueError, TypeError):
+    except (ValueError, TypeError, OverflowError):
         return False
     return hmac.compare_digest(actual, expected)
 
 
 def new_session_token() -> str:
-    """64 hex characters, matching auth_session.token CHAR(64)."""
     return secrets.token_hex(32)
+
+
+def token_digest(token: str) -> bytes:
+    return hashlib.sha256(token.encode("ascii")).digest()

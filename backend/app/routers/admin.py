@@ -32,6 +32,11 @@ def change_role(user_id: int, body: RoleIn, admin: AdminUser, db: DB) -> dict:
     with db.tx() as conn:
         # Serialize role changes so two admins cannot demote each other at once.
         conn.execute("LOCK TABLE app_user IN SHARE ROW EXCLUSIVE MODE")
+        actor = conn.execute(
+            "SELECT role FROM app_user WHERE user_id = %s", (admin["user_id"],)
+        ).fetchone()
+        if actor is None or actor["role"] != "admin":
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "Administrator role required")
         target = conn.execute(
             "SELECT user_id, role FROM app_user WHERE user_id = %s", (user_id,)
         ).fetchone()
@@ -143,6 +148,15 @@ def _lookup(name: str):
     return obj
 
 
+def _lock_ddl(conn, user_id: int) -> None:
+    conn.execute("SELECT pg_advisory_xact_lock(454, 2)")
+    actor = conn.execute(
+        "SELECT role FROM app_user WHERE user_id = %s FOR SHARE", (user_id,)
+    ).fetchone()
+    if actor is None or actor["role"] != "admin":
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Administrator role required")
+
+
 @router.get("/ddl")
 def ddl_catalog(admin: AdminUser, db: DB) -> list[dict]:
     with db.tx() as conn:
@@ -153,6 +167,7 @@ def ddl_catalog(admin: AdminUser, db: DB) -> list[dict]:
 def ddl_create(name: str, admin: AdminUser, db: DB) -> list[dict]:
     obj = _lookup(name)
     with db.tx() as conn:
+        _lock_ddl(conn, admin["user_id"])
         views, indexes = _existing(conn)
         if obj.name in (views if obj.kind == "view" else indexes):
             raise HTTPException(status.HTTP_409_CONFLICT, f"{obj.name} already exists")
@@ -164,6 +179,7 @@ def ddl_create(name: str, admin: AdminUser, db: DB) -> list[dict]:
 def ddl_drop(name: str, admin: AdminUser, db: DB) -> list[dict]:
     obj = _lookup(name)
     with db.tx() as conn:
+        _lock_ddl(conn, admin["user_id"])
         views, indexes = _existing(conn)
         if obj.name not in (views if obj.kind == "view" else indexes):
             raise HTTPException(status.HTTP_409_CONFLICT, f"{obj.name} does not exist")
