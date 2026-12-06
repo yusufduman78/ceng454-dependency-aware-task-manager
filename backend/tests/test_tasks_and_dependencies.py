@@ -173,6 +173,21 @@ def test_filters(api, today):
     assert tasks("q=%25") == []  # LIKE wildcards are escaped
 
 
+
+def test_deadline_filters(api, today):
+    alice, _, pid = _setup(api)
+    for title, offset in (("Late", -1), ("Today", 0), ("Soon", 7), ("Later", 8)):
+        api.task(alice, pid, title, deadline=str(today + timedelta(days=offset)))
+    api.task(alice, pid, "Whenever")
+    def tasks(qs):
+        rows = api.call(alice, "GET", f"/api/projects/{pid}/tasks?{qs}").json()
+        return sorted(t["title"] for t in rows)
+    assert tasks("due_within=0") == ["Today"]
+    assert tasks("due_within=7") == ["Soon", "Today"]
+    assert tasks("no_deadline=true") == ["Whenever"]
+    assert tasks("due_within=7&overdue=true") == []
+    assert api.call(alice, "GET", f"/api/projects/{pid}/tasks?due_within=-1").status_code == 422
+
 def test_delay_impact(api, today):
     alice, _, pid = _setup(api)
     def d(n):

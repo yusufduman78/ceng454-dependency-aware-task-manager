@@ -37,7 +37,7 @@ uv run --locked python -m app.cli reset-db --demo      # replace all data with d
 | --- | --- |
 | Auth | `POST /api/auth/login`, `/register`, `/logout`, `/password`; `GET /api/auth/me` |
 | Projects | `GET /api/users`; `GET/POST /api/projects`; `GET/PATCH/DELETE /api/projects/{id}`; `GET/POST /api/projects/{id}/members`, `DELETE /api/projects/{id}/members/{user}`, `POST /api/projects/{id}/owner` |
-| Tasks | `GET/POST /api/projects/{id}/tasks`; `GET/PATCH/DELETE /api/tasks/{id}`; `POST /api/tasks/{id}/dependencies`, `PATCH/DELETE /api/tasks/{id}/dependencies/{prerequisite}`; `GET /api/tasks/{id}/impact`; `GET /api/me/tasks` |
+| Tasks | `GET/POST /api/projects/{id}/tasks` (filters: `status`, `priority`, `assignee_id`, `unassigned`, `blocked`, `overdue`, `due_within`, `no_deadline`, `archived`, `q`); `GET/PATCH/DELETE /api/tasks/{id}`; `POST /api/tasks/{id}/dependencies`, `PATCH/DELETE /api/tasks/{id}/dependencies/{prerequisite}`; `GET /api/tasks/{id}/impact`; `GET /api/me/tasks` |
 | Reports | `GET /api/projects/{id}/reports`, `/graph`, `/activity` |
 | Admin | `GET /api/admin/users`, `PATCH /api/admin/users/{id}/role`, `GET /api/admin/reports/overview`, `GET /api/admin/ddl`, `POST /api/admin/ddl/{name}/create`, `/drop`, `GET /api/admin/views/{name}` |
 
