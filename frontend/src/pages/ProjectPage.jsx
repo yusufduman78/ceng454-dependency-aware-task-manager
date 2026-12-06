@@ -13,6 +13,10 @@ import TaskFormModal from '../components/TaskFormModal.jsx'
 
 export default function ProjectPage() {
   const { projectId } = useParams()
+  return <ProjectWorkspace key={projectId} projectId={projectId} />
+}
+
+function ProjectWorkspace({ projectId }) {
   const [project, setProject] = useState(null)
   const [graph, setGraph] = useState({ nodes: [], edges: [] })
   const [error, setError] = useState(null)
@@ -48,9 +52,8 @@ export default function ProjectPage() {
     [searchParams, setSearchParams],
   )
 
-  if (project?.project_id !== Number(projectId)) {
-    return error ? <ErrorAlert error={error} /> : <Spinner />
-  }
+  if (error) return <ErrorAlert error={error} />
+  if (!project) return <Spinner />
 
   const tabs = [
     ['', 'bi-kanban', 'Board'],

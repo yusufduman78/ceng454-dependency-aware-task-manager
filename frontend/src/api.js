@@ -21,11 +21,14 @@ export const tokenStore = {
   clear: () => localStorage.removeItem(TOKEN_KEY),
 }
 
-function describeValidation(detail) {
+export function describeError(detail, fallback) {
   // FastAPI 422 bodies are a list of {loc, msg}
-  if (!Array.isArray(detail)) return detail
+  if (!Array.isArray(detail)) return typeof detail === 'string' ? detail : fallback
   return detail
-    .map((d) => `${(d.loc || []).filter((p) => p !== 'body').join('.')}: ${d.msg}`)
+    .map((d) => {
+      const field = (d.loc || []).filter((p) => p !== 'body').join('.')
+      return field ? `${field}: ${d.msg}` : d.msg
+    })
     .join('; ')
 }
 
@@ -49,8 +52,8 @@ export async function request(method, path, body) {
   if (res.status === 204) return null
   const data = await res.json().catch(() => null)
   if (!res.ok) {
-    if (res.status === 401 && token) onUnauthorized()
-    throw new ApiError(res.status, describeValidation(data?.detail) ?? res.statusText)
+    if (res.status === 401 && token && tokenStore.get() === token) onUnauthorized()
+    throw new ApiError(res.status, describeError(data?.detail, res.statusText))
   }
   return data
 }
@@ -91,6 +94,8 @@ export const api = {
   archiveTask: (id) => request('DELETE', `/api/tasks/${id}`),
   addDependency: (id, dependsOn) =>
     request('POST', `/api/tasks/${id}/dependencies`, { depends_on_task_id: dependsOn }),
+  replaceDependency: (id, previous, next) =>
+    request('PATCH', `/api/tasks/${id}/dependencies/${previous}`, { depends_on_task_id: next }),
   removeDependency: (id, dependsOn) => request('DELETE', `/api/tasks/${id}/dependencies/${dependsOn}`),
   impact: (id, delayDays) => request('GET', `/api/tasks/${id}/impact${qs({ delay_days: delayDays })}`),
 

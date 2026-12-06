@@ -39,6 +39,7 @@ function ImpactPanel({ task }) {
   }
 
   const missed = result?.affected.filter((a) => a.misses_deadline) || []
+  const delayed = result?.affected.filter((a) => a.additional_delay_days > 0) || []
   return (
     <div>
       <p className="small text-body-secondary mb-2">
@@ -62,12 +63,12 @@ function ImpactPanel({ task }) {
       {result && result.affected.length > 0 && (
         <>
           <div className={`alert py-2 small ${missed.length ? 'alert-warning' : 'alert-info'}`}>
-            {result.affected.length} downstream task(s) affected; {missed.length} would miss the deadline.
+            {result.affected.length} downstream task(s), {delayed.length} finish later, {missed.length} project past their deadlines.
           </div>
           <div className="table-responsive">
             <table className="table table-sm align-middle small mb-0">
               <thead>
-                <tr><th>Task</th><th>Depth</th><th>Deadline</th><th>Projected finish</th><th>Slip</th></tr>
+                <tr><th>Task</th><th>Depth</th><th>Deadline</th><th>Baseline finish</th><th>Projected finish</th><th>Added delay</th><th>Past deadline</th></tr>
               </thead>
               <tbody>
                 {result.affected.map((a) => (
@@ -75,7 +76,9 @@ function ImpactPanel({ task }) {
                     <td><span className="text-body-tertiary">#{a.task_id}</span> {a.title}</td>
                     <td>{a.depth}</td>
                     <td>{formatDate(a.deadline)}</td>
+                    <td>{formatDate(a.baseline_finish)}</td>
                     <td>{formatDate(a.projected_finish)}</td>
+                    <td>{a.additional_delay_days}d</td>
                     <td>{a.slip_days === null ? '—' : a.slip_days > 0 ? <strong className="text-danger">+{a.slip_days}d</strong> : <span className="text-success">on time</span>}</td>
                   </tr>
                 ))}
@@ -92,7 +95,7 @@ const formFromTask = (t) => ({
   title: t.title,
   description: t.description,
   priority: t.priority,
-  assignee_id: t.assignee_id ?? '',
+  assignee_id: t.assignee_id == null ? '' : String(t.assignee_id),
   deadline: t.deadline ?? '',
   estimated_days: String(t.estimated_days),
 })
@@ -118,9 +121,11 @@ export default function TaskModal({ taskId, project, graph, onClose, onChanged, 
   const toast = useToast()
   const [task, setTask] = useState(null)
   const [form, setForm] = useState(null)
+  const [baseline, setBaseline] = useState(null)
   const [error, setError] = useState(null)
   const [tab, setTab] = useState('deps')
   const [newPrereq, setNewPrereq] = useState('')
+  const [replacePrereq, setReplacePrereq] = useState(null)
   const [busy, setBusy] = useState(false)
 
   // Reloading after a status or dependency change keeps unsaved edits in the form.
@@ -129,7 +134,11 @@ export default function TaskModal({ taskId, project, graph, onClose, onChanged, 
       api.task(taskId).then((t) => {
         if (t.project_id !== project.project_id) throw new Error('This task does not belong to this project.')
         setTask(t)
-        if (resetForm) setForm(formFromTask(t))
+        if (resetForm) {
+          const initial = formFromTask(t)
+          setBaseline(initial)
+          setForm(initial)
+        }
       }),
     [taskId, project.project_id],
   )
@@ -145,7 +154,8 @@ export default function TaskModal({ taskId, project, graph, onClose, onChanged, 
     return s
   }, [taskId, graph.edges])
 
-  const dirty = task && form && JSON.stringify(form) !== JSON.stringify(formFromTask(task))
+  const edited = form ? Object.keys(form).filter((key) => form[key] !== baseline[key]) : []
+  const dirty = edited.length > 0
 
   async function act(fn, { message, resetForm = false } = {}) {
     setError(null)
@@ -166,16 +176,14 @@ export default function TaskModal({ taskId, project, graph, onClose, onChanged, 
 
   function save(e) {
     e.preventDefault()
-    act(
-      () =>
-        api.updateTask(taskId, {
-          ...form,
-          assignee_id: form.assignee_id === '' ? null : Number(form.assignee_id),
-          deadline: form.deadline || null,
-          estimated_days: Number(form.estimated_days),
-        }),
-      { message: 'Task saved', resetForm: true },
-    )
+    const values = {
+      ...form,
+      assignee_id: form.assignee_id === '' ? null : Number(form.assignee_id),
+      deadline: form.deadline || null,
+      estimated_days: Number(form.estimated_days),
+    }
+    const changes = Object.fromEntries(edited.map((key) => [key, values[key]]))
+    act(() => api.updateTask(taskId, changes), { message: 'Task saved', resetForm: true })
   }
 
   async function requestClose() {
@@ -315,7 +323,7 @@ export default function TaskModal({ taskId, project, graph, onClose, onChanged, 
                   {dirty && (
                     <>
                       <span className="small text-warning-emphasis">Unsaved changes</span>
-                      <button type="button" className="btn btn-sm btn-light" onClick={() => setForm(formFromTask(task))}>Reset</button>
+                      <button type="button" className="btn btn-sm btn-light" onClick={() => setForm(baseline)}>Reset</button>
                     </>
                   )}
                   <button className="btn btn-sm btn-primary" disabled={busy || !dirty}>
@@ -351,6 +359,11 @@ export default function TaskModal({ taskId, project, graph, onClose, onChanged, 
                 <ul className="list-group list-group-flush mb-2">
                   {task.prerequisites.map((p) => (
                     <TaskLink key={p.task_id} task={p} onOpen={onOpenTask}>
+                      <button type="button" className="btn btn-sm btn-link p-0" disabled={busy}
+                        aria-label={`Replace prerequisite #${p.task_id}`}
+                        onClick={() => { setReplacePrereq(p); setNewPrereq('') }}>
+                        Replace
+                      </button>
                       <button type="button" className="btn btn-sm btn-link text-danger p-0" title="Remove dependency"
                         aria-label={`Remove prerequisite #${p.task_id}`} disabled={busy}
                         onClick={() => act(() => api.removeDependency(taskId, p.task_id), { message: 'Prerequisite removed' })}>
@@ -360,12 +373,20 @@ export default function TaskModal({ taskId, project, graph, onClose, onChanged, 
                   ))}
                   {task.prerequisites.length === 0 && <li className="list-group-item small text-body-tertiary">None. This task can start any time.</li>}
                 </ul>
+                {replacePrereq && <p className="small mb-1">Replacing {replacePrereq.title}</p>}
                 <form className="d-flex gap-2 mb-4" onSubmit={async (e) => {
                   e.preventDefault()
                   if (!newPrereq) return
-                  if (await act(() => api.addDependency(taskId, Number(newPrereq)), { message: 'Prerequisite added' })) setNewPrereq('')
+                  const nextId = Number(newPrereq)
+                  const saveLink = replacePrereq
+                    ? () => api.replaceDependency(taskId, replacePrereq.task_id, nextId)
+                    : () => api.addDependency(taskId, nextId)
+                  if (await act(saveLink, { message: replacePrereq ? 'Prerequisite replaced' : 'Prerequisite added' })) {
+                    setReplacePrereq(null)
+                    setNewPrereq('')
+                  }
                 }}>
-                  <select className="form-select form-select-sm" value={newPrereq} onChange={(e) => setNewPrereq(e.target.value)} aria-label="Add prerequisite">
+                  <select className="form-select form-select-sm" value={newPrereq} onChange={(e) => setNewPrereq(e.target.value)} aria-label={replacePrereq ? 'Replacement prerequisite' : 'Add prerequisite'}>
                     <option value="">Add a prerequisite…</option>
                     {candidates.map((n) => (
                       <option key={n.task_id} value={n.task_id} disabled={Boolean(n.reason)}>
@@ -374,8 +395,12 @@ export default function TaskModal({ taskId, project, graph, onClose, onChanged, 
                     ))}
                   </select>
                   <button className="btn btn-sm btn-outline-primary text-nowrap" disabled={!newPrereq || busy}>
-                    <i className="bi bi-link-45deg me-1" />Link
+                    <i className="bi bi-link-45deg me-1" />{replacePrereq ? 'Replace' : 'Link'}
                   </button>
+                  {replacePrereq && (
+                    <button type="button" className="btn btn-sm btn-light" disabled={busy}
+                      onClick={() => { setReplacePrereq(null); setNewPrereq('') }}>Cancel</button>
+                  )}
                 </form>
 
                 <h6 className="small text-uppercase text-body-secondary fw-semibold">Waiting on this task ({task.dependents.length})</h6>
