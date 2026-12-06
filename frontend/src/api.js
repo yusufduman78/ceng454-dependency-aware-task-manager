@@ -53,7 +53,9 @@ export async function request(method, path, body) {
   const data = await res.json().catch(() => null)
   if (!res.ok) {
     if (res.status === 401 && token && tokenStore.get() === token) onUnauthorized()
-    throw new ApiError(res.status, describeError(data?.detail, res.statusText))
+    const detail = data?.detail
+    // Structured details, such as a rejected cycle, keep their extra fields.
+    throw new ApiError(res.status, typeof detail?.message === 'string' ? detail : describeError(detail, res.statusText))
   }
   return data
 }

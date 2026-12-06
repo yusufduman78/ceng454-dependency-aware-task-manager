@@ -63,7 +63,7 @@ function ImpactPanel({ task }) {
       {result && result.affected.length > 0 && (
         <>
           <div className={`alert py-2 small ${missed.length ? 'alert-warning' : 'alert-info'}`}>
-            {result.affected.length} downstream task(s), {delayed.length} finish later, {missed.length} project past their deadlines.
+            {result.affected.length} downstream task(s), {delayed.length} finish later, {missed.length} miss their deadline.
           </div>
           <div className="table-responsive">
             <table className="table table-sm align-middle small mb-0">

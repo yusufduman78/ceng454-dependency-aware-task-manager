@@ -3,6 +3,8 @@ import { useAuth } from '../auth.jsx'
 import { ErrorAlert } from '../components/ui.jsx'
 
 const DEMO_PASSWORD = '1234'
+// Demo data is opt-in, so production builds list the accounts only when asked to.
+const SHOW_DEMO = import.meta.env.DEV || import.meta.env.VITE_DEMO_ACCOUNTS === 'true'
 const TEAM = ['Ahmet Emir Coşkun', 'İshak Bedir Yorgancı', 'Yusuf Duman']
 
 const DEMO_USERS = [
@@ -102,7 +104,7 @@ export default function LoginPage() {
             </button>
           </form>
 
-          {mode === 'login' && (
+          {SHOW_DEMO && mode === 'login' && (
             <div className="demo-box mt-4 small">
               <div className="fw-semibold mb-1">
                 <i className="bi bi-info-circle me-1" />
