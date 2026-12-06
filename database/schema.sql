@@ -1,22 +1,7 @@
--- Dependency-Aware Project and Task Management System
--- PostgreSQL schema (PostgreSQL 16). All statements are idempotent-safe only
--- through DROP ... CASCADE at the top, so running this file resets the data.
+-- CENG454 core relational schema for PostgreSQL 16.
+-- Adapted from the prototype schema in PR #14.
+-- Apply to an empty database in a single transaction.
 
-SET client_min_messages = warning;
-
-DROP TABLE IF EXISTS task_history CASCADE;
-DROP TABLE IF EXISTS task_dependency CASCADE;
-DROP TABLE IF EXISTS task CASCADE;
-DROP TABLE IF EXISTS project_member CASCADE;
-DROP TABLE IF EXISTS project CASCADE;
-DROP TABLE IF EXISTS auth_session CASCADE;
-DROP TABLE IF EXISTS app_user CASCADE;
-DROP FUNCTION IF EXISTS trg_task_dependency_no_cycle() CASCADE;
-DROP FUNCTION IF EXISTS trg_set_updated_at() CASCADE;
-
--- ---------------------------------------------------------------------------
--- Users and sessions
--- ---------------------------------------------------------------------------
 CREATE TABLE app_user (
     user_id       BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     username      VARCHAR(40)  NOT NULL,
@@ -28,14 +13,6 @@ CREATE TABLE app_user (
     CONSTRAINT app_user_username_format_chk CHECK (username ~ '^[a-z0-9_.]{3,40}$')
 );
 CREATE UNIQUE INDEX app_user_username_uq ON app_user (lower(username));
-
-CREATE TABLE auth_session (
-    token       CHAR(64)    PRIMARY KEY,
-    user_id     BIGINT      NOT NULL REFERENCES app_user (user_id) ON DELETE CASCADE,
-    created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
-    expires_at  TIMESTAMPTZ NOT NULL
-);
-CREATE INDEX auth_session_user_idx ON auth_session (user_id);
 
 -- ---------------------------------------------------------------------------
 -- Projects and membership
@@ -93,7 +70,7 @@ CREATE INDEX task_project_status_idx ON task (project_id, status);
 CREATE INDEX task_assignee_idx ON task (assignee_id) WHERE assignee_id IS NOT NULL;
 
 -- ---------------------------------------------------------------------------
--- Dependencies: task_id cannot start until depends_on_task_id is done.
+-- Dependencies: task_id waits for depends_on_task_id.
 -- ---------------------------------------------------------------------------
 CREATE TABLE task_dependency (
     project_id         BIGINT      NOT NULL,
@@ -111,40 +88,8 @@ CREATE TABLE task_dependency (
 );
 CREATE INDEX task_dependency_prereq_idx ON task_dependency (depends_on_task_id);
 
--- Database-level guard against circular dependencies. The API runs the same
--- recursive check first so it can return a readable error with the cycle path.
-CREATE FUNCTION trg_task_dependency_no_cycle() RETURNS trigger
-LANGUAGE plpgsql AS $$
-BEGIN
-    -- Adding "NEW.task_id depends on NEW.depends_on_task_id" creates a cycle
-    -- when NEW.task_id is already reachable from NEW.depends_on_task_id
-    -- by following prerequisite links.
-    IF EXISTS (
-        WITH RECURSIVE reach (task_id) AS (
-            SELECT d.depends_on_task_id
-            FROM task_dependency d
-            WHERE d.task_id = NEW.depends_on_task_id
-          UNION
-            SELECT d.depends_on_task_id
-            FROM task_dependency d
-            JOIN reach r ON d.task_id = r.task_id
-        )
-        SELECT 1 FROM reach WHERE task_id = NEW.task_id
-    ) THEN
-        RAISE EXCEPTION 'dependency % -> % would create a cycle',
-            NEW.task_id, NEW.depends_on_task_id
-            USING ERRCODE = 'check_violation';
-    END IF;
-    RETURN NEW;
-END;
-$$;
-
-CREATE TRIGGER task_dependency_no_cycle
-BEFORE INSERT OR UPDATE ON task_dependency
-FOR EACH ROW EXECUTE FUNCTION trg_task_dependency_no_cycle();
-
 -- ---------------------------------------------------------------------------
--- Application-level change history (written by the API in the same transaction)
+-- Application-level change history for use by task write transactions
 -- ---------------------------------------------------------------------------
 CREATE TABLE task_history (
     history_id  BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
