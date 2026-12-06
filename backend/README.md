@@ -4,36 +4,40 @@ FastAPI application, psycopg connections, and parameterized SQL. Authorization f
 
 ## Setup
 
+Copy [`.env.example`](.env.example) to `backend/.env` and set the `dtm` password in both URLs, as described in the [README](../README.md#configure-and-run). The API does not start without `DATABASE_URL`, and the tests refuse to run unless `TEST_DATABASE_URL` names a different database.
+
 ```powershell
-uv sync                                    # creates backend/.venv with Python 3.12
-uv run uvicorn app.main:app --reload       # http://127.0.0.1:8000, docs at /docs
-uv run pytest                              # tests (need the Docker database)
-uv run ruff check app tests                # lint
-uv run python -m app.cli reset-db          # recreate schema and demo data
+uv sync --locked                                       # creates backend/.venv
+uv run --locked uvicorn app.main:app --reload          # http://127.0.0.1:8000, docs at /docs
+uv run --locked pytest                                 # tests against TEST_DATABASE_URL
+uv run --locked ruff check app tests                   # lint
+uv run --locked python -m app.cli create-admin NAME "Full Name"   # first administrator
+uv run --locked python -m app.cli reset-db --demo      # replace all data with demo data
 ```
 
-Settings come from environment variables or `backend/.env` (see [`.env.example`](.env.example)). The defaults match `docker-compose.yml`. `APP_TIMEZONE` (default `Europe/Istanbul`) decides what "today" and "overdue" mean in SQL. When `frontend/dist` exists (after `npm run build`), the API also serves the web interface.
+`reset-db` drops every table in `DATABASE_URL`, so use it only on a disposable database. Without `--demo` it leaves an empty schema. `APP_TIMEZONE` (default `Europe/Istanbul`) decides what "today" and "overdue" mean in SQL. When `frontend/dist` exists (after `npm run build`), the API also serves the web interface.
 
 ## Structure
 
 | Path | Purpose |
 | --- | --- |
-| `app/main.py` | App factory, startup schema creation, error handling, serving the built interface |
+| `app/main.py` | App factory, schema creation under an advisory lock, error handling, serving the built interface |
 | `app/db.py` | Connection pool; `db.tx()` gives one connection inside one transaction |
 | `app/deps.py` | Session authentication, admin check, and project membership/ownership checks |
 | `app/routers/` | `auth`, `projects` (members, ownership), `tasks` (dependencies, impact, my tasks, activity), `reports`, `admin` |
 | `app/services/dependencies.py` | Cycle detection, transitive chains, delay propagation, and critical path |
 | `app/admin_objects.py` | Catalog of predefined views and indexes that admins can create or drop |
+| `app/cli.py` | `create-admin` and `reset-db` commands |
 | `app/seed.py` | Demo data with deadlines relative to today |
-| `tests/` | pytest suite against the `dtm_test` database |
+| `tests/` | pytest suite against the `dtm_test` database, including concurrent cycle checks |
 
 ## API overview
 
 | Area | Endpoints |
 | --- | --- |
 | Auth | `POST /api/auth/login`, `/register`, `/logout`, `/password`; `GET /api/auth/me` |
-| Projects | `GET/POST /api/projects`; `GET/PATCH/DELETE /api/projects/{id}`; `POST /api/projects/{id}/members`, `DELETE /api/projects/{id}/members/{user}`, `POST /api/projects/{id}/owner` |
-| Tasks | `GET/POST /api/projects/{id}/tasks`; `GET/PATCH/DELETE /api/tasks/{id}`; `POST/DELETE /api/tasks/{id}/dependencies`; `GET /api/tasks/{id}/impact`; `GET /api/me/tasks` |
+| Projects | `GET /api/users`; `GET/POST /api/projects`; `GET/PATCH/DELETE /api/projects/{id}`; `GET/POST /api/projects/{id}/members`, `DELETE /api/projects/{id}/members/{user}`, `POST /api/projects/{id}/owner` |
+| Tasks | `GET/POST /api/projects/{id}/tasks`; `GET/PATCH/DELETE /api/tasks/{id}`; `POST /api/tasks/{id}/dependencies`, `PATCH/DELETE /api/tasks/{id}/dependencies/{prerequisite}`; `GET /api/tasks/{id}/impact`; `GET /api/me/tasks` |
 | Reports | `GET /api/projects/{id}/reports`, `/graph`, `/activity` |
 | Admin | `GET /api/admin/users`, `PATCH /api/admin/users/{id}/role`, `GET /api/admin/reports/overview`, `GET /api/admin/ddl`, `POST /api/admin/ddl/{name}/create`, `/drop`, `GET /api/admin/views/{name}` |
 
@@ -42,7 +46,8 @@ The full, interactive reference is at `/docs` while the API runs.
 ## Notes
 
 - Every request runs its statements in one transaction and commits only if the whole request succeeds. Task changes and their history rows are written together.
-- Sessions are random 64-character tokens stored in `auth_session`; passwords are hashed with PBKDF2-SHA256 from the standard library. Changing the password signs out the user's other sessions.
-- Dependency changes, status changes and task deletion lock the project row, so concurrent requests cannot each pass a check and together break a rule (for example create a cycle). The database trigger is a second line of defence against cycles.
+- Sessions are random 64-character tokens. `auth_session` stores only their SHA-256 digests. Passwords are hashed with PBKDF2-SHA256 (600,000 iterations) from the standard library. Changing the password signs out the user's other sessions.
+- Every task, dependency, and membership write locks the project row first, so concurrent requests cannot each pass a check and together break a rule, such as creating a cycle. The `task_dependency_no_cycle` trigger also serializes graph writers that bypass the API.
+- Role changes and administrative DDL recheck the caller's role inside the write transaction.
 - Recursive SQL with `UNION` finds the reachable part of the dependency graph. Shortest cycle paths, delay propagation and the critical path are then computed over that small subgraph in Python, which keeps dense graphs fast (enumerating every path in SQL grows exponentially).
 - Administrators can run only the DDL statements in `app/admin_objects.py`. The request names an object from that catalog and no request text reaches the SQL.

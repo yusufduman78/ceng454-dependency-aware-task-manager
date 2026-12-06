@@ -4,7 +4,7 @@ A web application for the CENG454 Database Applications course (Fall 2026–2027
 
 **Team** — Ahmet Emir Coşkun, İshak Bedir Yorgancı, Yusuf Duman
 
-**Stage** — Prototype 1, feature complete. The database, API, and web interface run end to end with demo data. See [Running locally](#running-locally).
+**Course deliverables** — [Relational model](docs/relational-model.md), [course report](docs/course-report.md), and [demo walkthrough](docs/demo.md).
 
 ## Technology
 
@@ -26,19 +26,29 @@ A web application for the CENG454 Database Applications course (Fall 2026–2027
 
 ## Running locally
 
-Requirements: [Docker Desktop](https://www.docker.com/products/docker-desktop/), [uv](https://docs.astral.sh/uv/) (installs Python 3.12 if needed), and Node.js 20 or later. Python and JavaScript dependencies are installed inside the project (`backend/.venv`, `frontend/node_modules`).
+Use [Docker Desktop](https://www.docker.com/products/docker-desktop/), [uv](https://docs.astral.sh/uv/), Python 3.12 or later, and Node.js 24.
 
-For an existing prototype database, [apply the task archive migration](database/README.md#existing-prototype-databases) before starting the updated backend.
+For existing prototype or staged schema databases, follow the [upgrade instructions](database/README.md#upgrade-an-existing-database) first.
 
-### Run the application
+### Configure and run
+
+1. Copy [`.env.example`](.env.example) to `.env` in the repository root. Set distinct local values for `POSTGRES_PASSWORD` and `DTM_APP_PASSWORD`.
+2. Copy [`backend/.env.example`](backend/.env.example) to `backend/.env`. Replace `REPLACE_ME` in both URLs with your `DTM_APP_PASSWORD` value. Use URL encoding in these URLs if the password contains reserved characters.
+3. Run the following from the repository root. The first API startup creates the schema.
 
 ```powershell
-docker compose up -d --build              # PostgreSQL 16 + pgAudit on localhost:5433
-cd frontend; npm install; npm run build; cd ..
-cd backend; uv sync; uv run uvicorn app.main:app
+docker compose up -d --build --wait
+cd frontend
+npm ci
+npm run build
+cd ../backend
+uv sync --locked
+uv run --locked uvicorn app.main:app
 ```
 
-Open http://127.0.0.1:8000. The API serves the built interface and the API itself (interactive API docs at `/docs`).
+Open <http://127.0.0.1:8000>. Interactive API documentation is at [`/docs`](http://127.0.0.1:8000/docs).
+
+To create the first administrator, run `uv run --locked python -m app.cli create-admin course_admin "Course Administrator"` from `backend/` and enter a password of 12 to 200 characters at the prompts. Anyone who registers through the app starts as a regular user.
 
 ### Develop with live reload
 
@@ -47,15 +57,18 @@ cd backend; uv run uvicorn app.main:app --reload     # terminal 1: API on :8000
 cd frontend; npm run dev                             # terminal 2: interface on http://localhost:5173
 ```
 
-On its first start the API creates the schema and loads demo data. Demo accounts use the password `1234`: `aec` (Ahmet Emir Coşkun, owner of the course project), `bob`, `carol`, `dave`, and `admin` (administrator).
-
-To reset the database to the demo data: `uv run python -m app.cli reset-db` in `backend/` (add `--empty` for no demo data).
+For seeded data and the course presentation, follow the [demo walkthrough](docs/demo.md).
 
 ### Tests and linting
 
 ```powershell
-cd backend; uv run pytest; uv run ruff check app tests; cd ..   # API tests against the dtm_test database in Docker
-cd frontend; npm test; npm run lint; cd ..                      # graph layout and formatting tests, ESLint
+cd backend
+uv run --locked pytest
+uv run --locked ruff check app tests
+cd ../frontend
+npm test
+npm run lint
+npm run build
 ```
 
 ## Project layout
@@ -70,13 +83,13 @@ cd frontend; npm test; npm run lint; cd ..                      # graph layout a
 
 ## Development plan
 
-- [x] Design the relational schema. The ER diagram is still to be drawn.
+- [x] Design the relational schema and document the ER diagram.
 - [x] Implement the [two application roles and project access rules](docs/project-scope.md#role-based-access-control) in FastAPI.
 - [x] Build SQL statements and API endpoints for projects, tasks, memberships, and dependencies.
 - [x] Implement cycle detection, blocked-task queries, and delay-impact analysis.
 - [x] Build the task board, reports, and administration interface.
 - [x] Verify task change history, pgAudit logging, and administrative DDL operations.
-- [ ] Draw the ER diagram and prepare the course report.
+- [x] Prepare the course report and demo.
 
 ## Contributing
 

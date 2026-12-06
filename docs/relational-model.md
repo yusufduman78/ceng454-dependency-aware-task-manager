@@ -1,6 +1,6 @@
-# Draft relational model
+# Relational model
 
-This ER diagram starts from the [course scope](project-scope.md) and the [prototype schema](https://github.com/yusufduman78/ceng454-dependency-aware-task-manager/blob/37005d0585013cd090a8614f5e8712bb1e849308/database/schema.sql). Its core tables are available in the [initial PostgreSQL DDL](../database/schema.sql) for review under [issue #5](https://github.com/yusufduman78/ceng454-dependency-aware-task-manager/issues/5).
+This ER diagram starts from the [course scope](project-scope.md) and the [prototype schema](https://github.com/yusufduman78/ceng454-dependency-aware-task-manager/blob/37005d0585013cd090a8614f5e8712bb1e849308/database/schema.sql). The final DDL is in [`schema.sql`](../database/schema.sql), [`auth-schema.sql`](../database/auth-schema.sql), and [`workflow-schema.sql`](../database/workflow-schema.sql). The experiments below were run for [issue #5](https://github.com/yusufduman78/ceng454-dependency-aware-task-manager/issues/5) and [issue #10](https://github.com/yusufduman78/ceng454-dependency-aware-task-manager/issues/10).
 
 ## Core relationships
 
@@ -19,14 +19,14 @@ erDiagram
 
 | Table | Primary key | What it stores |
 | --- | --- | --- |
-| `app_user` | `user_id` | An account and its application role, `regular` or `admin` in the prototype. |
-| `project` | `project_id` | A project with one owner. |
+| `app_user` | `user_id` | An account and its application role, `regular` or `admin`. |
+| `project` | `project_id` | A project with one owner, who must also be a member. |
 | `project_member` | `(project_id, user_id)` | A user's membership in a project. A user can belong to several projects. |
 | `task` | `task_id` | A task in one project, with an optional assignee from that project's memberships. |
 | `task_dependency` | `(task_id, depends_on_task_id)` | One directed link between two tasks in the same project. The first task waits for the second. |
 | `task_history` | `history_id` | A change to one task, including an optional actor, old and new values, and a timestamp. |
 
-The application role controls system administration. Project ownership and membership scope access to individual projects. The prototype uses `auth_session` separately to track signed-in sessions.
+The application role controls system administration. Project ownership and membership scope access to individual projects. `auth_session` stores SHA-256 digests of sign-in tokens for `app_user` and is left out of the diagram.
 
 ## Constraints checked locally
 
@@ -82,7 +82,8 @@ For [issue #10](https://github.com/yusufduman78/ceng454-dependency-aware-task-ma
 
 Removing a task from the board archives it. Project members can open it from the project's archive and read its history. Its dependencies stay in the graph. An unfinished archived prerequisite continues to block dependent tasks until it is completed or the link is removed. Record the archive action in the task history with its application user and timestamp.
 
-## Decisions for review
+## Adopted decisions
 
-- **Owner membership.** Review the [two enforcement options](#owner-membership-experiment) before changing the schema.
-- **Local setup.** The [initializer and two-project fixture](../database/README.md#initialize-and-review) passed together on native PostgreSQL 16.16. Run them with the agreed schema in the course Docker setup to complete #5.
+- **Owner membership.** The schema keeps the `owner_id` user key and adds the deferred `project_owner_member_fk` from the [experiment above](#owner-membership-experiment) in [`workflow-schema.sql`](../database/workflow-schema.sql). The API also locks the project row before membership and ownership changes. The [upgrade script](../database/README.md#upgrade-an-existing-database) adds missing owner memberships before it adds the key.
+- **Archive policy.** Tasks are archived with `archived_at` as described above. Reports, the board, and workload counts ignore archived tasks.
+- **Local setup.** The Docker setup in the [README](../README.md#running-locally) creates the schema on the first API start. The verification results are in the [course report](course-report.md#9-verification).

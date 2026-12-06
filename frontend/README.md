@@ -21,3 +21,5 @@ npm run build    # production build in dist/, served by the API at http://127.0.
 | `src/lib/format.js` | Labels, dates, and history text |
 
 The interface hides actions a user cannot perform, but the API checks every permission itself.
+
+The sign-in page lists the demo accounts in `npm run dev`. Production builds list them only when built with `VITE_DEMO_ACCOUNTS=true`, as in the [demo walkthrough](../docs/demo.md#prepare).
