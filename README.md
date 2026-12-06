@@ -96,4 +96,4 @@ The [Checks workflow](.github/workflows/checks.yml) runs the same commands on ev
 
 ## Contributing
 
-Start with an issue, work on a branch, and open a focused PR. One teammate with write access reviews the change before it goes into `main`. The full workflow is in [CONTRIBUTING.md](CONTRIBUTING.md).
+Start with an issue, work on a branch, and open a focused PR. Every change goes into `main` through a PR. An approval is optional, but open review conversations and "changes requested" reviews must be resolved before merging. The full workflow is in [CONTRIBUTING.md](CONTRIBUTING.md).
