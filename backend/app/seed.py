@@ -57,14 +57,22 @@ def seed(conn: psycopg.Connection) -> None:
         ids[username] = row["user_id"]
 
     _project(
-        conn, ids, "CENG454 Course Project",
+        conn,
+        ids,
+        "CENG454 Course Project",
         "Dependency-aware task manager built for the Database Applications course.",
-        owner="aec", members=["bob", "carol", "admin"], tasks=WEBSITE_TASKS,
+        owner="aec",
+        members=["bob", "carol", "admin"],
+        tasks=WEBSITE_TASKS,
     )
     _project(
-        conn, ids, "Mobile App Redesign",
+        conn,
+        ids,
+        "Mobile App Redesign",
         "Redesign of the companion mobile app.",
-        owner="dave", members=["carol", "aec"], tasks=MOBILE_TASKS,
+        owner="dave",
+        members=["carol", "aec"],
+        tasks=MOBILE_TASKS,
     )
 
 
@@ -89,8 +97,17 @@ def _project(conn, ids, name, description, *, owner, members, tasks) -> None:
                     CASE WHEN %s = 'done' THEN now() ELSE NULL END)
             RETURNING task_id
             """,
-            (project_id, title, status, priority, ids[assignee] if assignee else None,
-             today + timedelta(days=offset), estimate, ids[owner], status),
+            (
+                project_id,
+                title,
+                status,
+                priority,
+                ids[assignee] if assignee else None,
+                today + timedelta(days=offset),
+                estimate,
+                ids[owner],
+                status,
+            ),
         ).fetchone()["task_id"]
         task_ids[key] = task_id
         conn.execute(

@@ -39,7 +39,7 @@ VIEWS: tuple[AdminObject, ...] = (
                                   / NULLIF(count(t.task_id), 0), 1), 0) AS percent_done
             FROM project p
             JOIN app_user o ON o.user_id = p.owner_id
-            LEFT JOIN task t ON t.project_id = p.project_id
+            LEFT JOIN task t ON t.project_id = p.project_id AND t.archived_at IS NULL
             GROUP BY p.project_id, p.name, o.username
         """,
         drop_sql="DROP VIEW IF EXISTS report_project_progress",
@@ -62,6 +62,7 @@ VIEWS: tuple[AdminObject, ...] = (
             FROM app_user u
             LEFT JOIN project_member m ON m.user_id = u.user_id
             LEFT JOIN task t ON t.assignee_id = u.user_id AND t.project_id = m.project_id
+                            AND t.archived_at IS NULL
             GROUP BY u.user_id, u.username, u.full_name, u.role
         """,
         drop_sql="DROP VIEW IF EXISTS report_user_workload",
@@ -80,7 +81,8 @@ VIEWS: tuple[AdminObject, ...] = (
             JOIN project p ON p.project_id = t.project_id
             JOIN task_dependency d ON d.task_id = t.task_id
             JOIN task pre ON pre.task_id = d.depends_on_task_id AND pre.status <> 'done'
-            WHERE t.status <> 'done'
+            -- An archived prerequisite still blocks, so only the waiting task is filtered.
+            WHERE t.status <> 'done' AND t.archived_at IS NULL
             GROUP BY t.task_id, t.title, p.name, t.status, t.deadline
         """,
         drop_sql="DROP VIEW IF EXISTS report_blocked_tasks",
@@ -98,7 +100,7 @@ VIEWS: tuple[AdminObject, ...] = (
             FROM task t
             JOIN project p ON p.project_id = t.project_id
             LEFT JOIN app_user u ON u.user_id = t.assignee_id
-            WHERE t.status <> 'done' AND t.deadline < current_date
+            WHERE t.status <> 'done' AND t.deadline < current_date AND t.archived_at IS NULL
         """,
         drop_sql="DROP VIEW IF EXISTS report_overdue_tasks",
         preview_sql="SELECT * FROM report_overdue_tasks LIMIT 200",

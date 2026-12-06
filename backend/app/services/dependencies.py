@@ -145,8 +145,15 @@ def add_dependency(
         """,
         (project_id, task_id, depends_on_task_id, user_id),
     )
-    _history(conn, task_id, user_id, "dependency_added", "prerequisite",
-             None, f"#{depends_on_task_id} {prereq['title']}")
+    _history(
+        conn,
+        task_id,
+        user_id,
+        "dependency_added",
+        "prerequisite",
+        None,
+        f"#{depends_on_task_id} {prereq['title']}",
+    )
 
 
 # Transitive prerequisites (direction 'up') or dependents ('down') with the

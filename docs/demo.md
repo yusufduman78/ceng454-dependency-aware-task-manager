@@ -87,7 +87,7 @@ Replace the link back to #3 the same way before the next step.
    docker compose logs db | Select-String "AUDIT: SESSION" | Select-Object -Last 10
    ```
 
-   The log contains `DDL,CREATE VIEW,VIEW,public.report_blocked_tasks`, the index statements, and `WRITE` entries for the dependency changes. pgAudit does not log parameter values, so no password hashes or session tokens appear.
+   The log contains `DDL,CREATE VIEW,VIEW,public.report_blocked_tasks`, the index statements, and `WRITE` entries for the dependency changes. Each new link also shows an `UPDATE` on `project`, which is the cycle trigger's no-op update that serializes graph writers. pgAudit does not log parameter values, so no password hashes or session tokens appear.
 
 5. *Users & roles* changes a user's application role. The API refuses to demote the last administrator.
 

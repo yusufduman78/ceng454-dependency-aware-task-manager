@@ -9,13 +9,24 @@ def _setup(api):
 
 def test_task_crud_and_history(api, today):
     alice, bob, pid = _setup(api)
-    t = api.task(alice, pid, "  Write schema  ", priority="high", assignee_id=bob["user_id"],
-                 deadline=str(today + timedelta(days=3)), estimated_days=2)
+    t = api.task(
+        alice,
+        pid,
+        "  Write schema  ",
+        priority="high",
+        assignee_id=bob["user_id"],
+        deadline=str(today + timedelta(days=3)),
+        estimated_days=2,
+    )
     assert t["title"] == "Write schema"
     assert t["assignee_username"] == "bob" and t["status"] == "todo"
 
-    r = api.call(alice, "PATCH", f"/api/tasks/{t['task_id']}",
-                 json={"status": "in_progress", "priority": "critical", "assignee_id": None})
+    r = api.call(
+        alice,
+        "PATCH",
+        f"/api/tasks/{t['task_id']}",
+        json={"status": "in_progress", "priority": "critical", "assignee_id": None},
+    )
     assert r.status_code == 200, r.text
     assert r.json()["status"] == "in_progress" and r.json()["assignee_id"] is None
 
@@ -109,6 +120,7 @@ def test_database_trigger_rejects_cycles(api, db):
     api.depend(alice, b["task_id"], a["task_id"])
     import psycopg
     import pytest
+
     with pytest.raises(psycopg.errors.CheckViolation), db.tx() as conn:
         conn.execute(
             "INSERT INTO task_dependency (project_id, task_id, depends_on_task_id) VALUES (%s, %s, %s)",
@@ -134,7 +146,6 @@ def test_remove_dependency(api):
     assert r.status_code == 404
 
 
-
 def test_replace_dependency(api):
     alice, _, pid = _setup(api)
     a, c = api.task(alice, pid, "A"), api.task(alice, pid, "C")
@@ -142,9 +153,11 @@ def test_replace_dependency(api):
     url = f"/api/tasks/{b['task_id']}/dependencies/{a['task_id']}"
     r = api.call(alice, "PATCH", url, json={"depends_on_task_id": c["task_id"]})
     assert r.status_code == 200, r.text
+
     def prerequisites():
         task = api.call(alice, "GET", f"/api/tasks/{b['task_id']}").json()
         return [p["task_id"] for p in task["prerequisites"]]
+
     assert prerequisites() == [c["task_id"]]
 
     missing = f"/api/tasks/{a['task_id']}/dependencies/{b['task_id']}"
@@ -163,8 +176,10 @@ def test_filters(api, today):
     yesterday = str(today - timedelta(days=1))
     api.task(alice, pid, "Overdue one", deadline=yesterday, assignee_id=bob["user_id"])
     api.task(alice, pid, "Fine", priority="low")
+
     def tasks(qs):
         return [t["title"] for t in api.call(alice, "GET", f"/api/projects/{pid}/tasks?{qs}").json()]
+
     assert tasks("overdue=true") == ["Overdue one"]
     assert tasks(f"assignee_id={bob['user_id']}") == ["Overdue one"]
     assert tasks("unassigned=true") == ["Fine"]
@@ -190,8 +205,10 @@ def test_deadline_filters(api, today):
 
 def test_delay_impact(api, today):
     alice, _, pid = _setup(api)
+
     def d(n):
         return str(today + timedelta(days=n))
+
     a = api.task(alice, pid, "A", deadline=d(2), estimated_days=2)
     b = api.task(alice, pid, "B", deadline=d(5), estimated_days=3, depends_on=[a["task_id"]])
     c = api.task(alice, pid, "C", deadline=d(20), estimated_days=1, depends_on=[b["task_id"]])

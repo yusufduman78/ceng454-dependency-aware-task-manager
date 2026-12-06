@@ -59,20 +59,25 @@ def _check_assignee(conn: psycopg.Connection, project_id: int, assignee_id: int 
         (project_id, assignee_id),
     ).fetchone()
     if ok is None:
-        raise HTTPException(
-            status.HTTP_400_BAD_REQUEST, "Tasks can only be assigned to project members"
-        )
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Tasks can only be assigned to project members")
 
 
-def _history(conn, task_id: int, user_id: int, change_type: str,
-             field: str | None = None, old=None, new=None) -> None:
+def _history(
+    conn, task_id: int, user_id: int, change_type: str, field: str | None = None, old=None, new=None
+) -> None:
     conn.execute(
         """
         INSERT INTO task_history (task_id, changed_by, change_type, field_name, old_value, new_value)
         VALUES (%s, %s, %s, %s, %s, %s)
         """,
-        (task_id, user_id, change_type, field,
-         None if old is None else str(old), None if new is None else str(new)),
+        (
+            task_id,
+            user_id,
+            change_type,
+            field,
+            None if old is None else str(old),
+            None if new is None else str(new),
+        ),
     )
 
 
@@ -130,7 +135,8 @@ def list_tasks(
         params += [pattern, pattern]
     sql = (
         TASK_SELECT
-        + " WHERE " + " AND ".join(where)
+        + " WHERE "
+        + " AND ".join(where)
         + f" ORDER BY {PRIORITY_ORDER}, x.deadline NULLS LAST, x.task_id"
     )
     with db.tx() as conn:
@@ -150,8 +156,16 @@ def create_task(project_id: int, body: TaskIn, user: CurrentUser, db: DB) -> dic
             VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
             RETURNING task_id
             """,
-            (project_id, body.title, body.description, body.priority, body.assignee_id,
-             body.deadline, body.estimated_days, user["user_id"]),
+            (
+                project_id,
+                body.title,
+                body.description,
+                body.priority,
+                body.assignee_id,
+                body.deadline,
+                body.estimated_days,
+                user["user_id"],
+            ),
         ).fetchone()
         task_id = row["task_id"]
         _history(conn, task_id, user["user_id"], "created", None, None, body.title)
@@ -168,8 +182,10 @@ def get_task(task_id: int, user: CurrentUser, db: DB) -> dict:
         project_access(conn, project_id, user)
         task = fetch_task(conn, task_id)
         task["prerequisites"] = [
-            _with_flags(r) for r in conn.execute(
-                TASK_SELECT + """
+            _with_flags(r)
+            for r in conn.execute(
+                TASK_SELECT
+                + """
                 WHERE x.task_id IN (SELECT depends_on_task_id FROM task_dependency WHERE task_id = %s)
                 ORDER BY x.task_id
                 """,
@@ -177,8 +193,10 @@ def get_task(task_id: int, user: CurrentUser, db: DB) -> dict:
             ).fetchall()
         ]
         task["dependents"] = [
-            _with_flags(r) for r in conn.execute(
-                TASK_SELECT + """
+            _with_flags(r)
+            for r in conn.execute(
+                TASK_SELECT
+                + """
                 WHERE x.task_id IN (SELECT task_id FROM task_dependency WHERE depends_on_task_id = %s)
                 ORDER BY x.task_id
                 """,
@@ -209,9 +227,7 @@ def update_task(task_id: int, body: TaskPatch, user: CurrentUser, db: DB) -> dic
         project_id = task_project_id(conn, task_id)
         # Serialize task writes with membership and dependency changes.
         project_access(conn, project_id, user, lock=True)
-        current = conn.execute(
-            "SELECT * FROM task WHERE task_id = %s FOR UPDATE", (task_id,)
-        ).fetchone()
+        current = conn.execute("SELECT * FROM task WHERE task_id = %s FOR UPDATE", (task_id,)).fetchone()
 
         for field in ("title", "status", "priority", "estimated_days", "description"):
             if field in changes and changes[field] is None:
@@ -258,7 +274,7 @@ def update_task(task_id: int, body: TaskPatch, user: CurrentUser, db: DB) -> dic
                     "Move them back to To do first.",
                 )
 
-        changed ={k: v for k, v in changes.items() if current[k] != v}
+        changed = {k: v for k, v in changes.items() if current[k] != v}
         if not changed:
             return fetch_task(conn, task_id)
 
@@ -280,9 +296,18 @@ def update_task(task_id: int, body: TaskPatch, user: CurrentUser, db: DB) -> dic
             """,
             {
                 "task_id": task_id,
-                **{f"set_{f}": f in changed for f in
-                   ("title", "description", "status", "priority", "assignee_id",
-                    "deadline", "estimated_days")},
+                **{
+                    f"set_{f}": f in changed
+                    for f in (
+                        "title",
+                        "description",
+                        "status",
+                        "priority",
+                        "assignee_id",
+                        "deadline",
+                        "estimated_days",
+                    )
+                },
                 "title": changed.get("title"),
                 "description": changed.get("description"),
                 "status": changed.get("status"),
@@ -295,14 +320,27 @@ def update_task(task_id: int, body: TaskPatch, user: CurrentUser, db: DB) -> dic
         for field, new in changed.items():
             old = current[field]
             if field == "assignee_id":
-                _history(conn, task_id, user["user_id"], "updated", "assignee",
-                         _username(conn, old), _username(conn, new))
+                _history(
+                    conn,
+                    task_id,
+                    user["user_id"],
+                    "updated",
+                    "assignee",
+                    _username(conn, old),
+                    _username(conn, new),
+                )
             elif field == "description":
                 _history(conn, task_id, user["user_id"], "updated", "description", None, None)
             else:
-                _history(conn, task_id, user["user_id"], "updated", field,
-                         old.isoformat() if isinstance(old, date) else old,
-                         new.isoformat() if isinstance(new, date) else new)
+                _history(
+                    conn,
+                    task_id,
+                    user["user_id"],
+                    "updated",
+                    field,
+                    old.isoformat() if isinstance(old, date) else old,
+                    new.isoformat() if isinstance(new, date) else new,
+                )
         return fetch_task(conn, task_id)
 
 
@@ -321,7 +359,11 @@ def archive_task(task_id: int, user: CurrentUser, db: DB) -> None:
         ).fetchone()
         if archived is not None:
             _history(
-                conn, task_id, user["user_id"], "updated", "archived_at",
+                conn,
+                task_id,
+                user["user_id"],
+                "updated",
+                "archived_at",
                 new=archived["archived_at"].isoformat(),
             )
 
@@ -368,8 +410,15 @@ def _remove_dependency(conn, task_id: int, depends_on_task_id: int, user_id: int
     ).fetchone()
     if removed is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Dependency not found")
-    _history(conn, task_id, user_id, "dependency_removed", "prerequisite",
-             f"#{depends_on_task_id} {removed['title']}", None)
+    _history(
+        conn,
+        task_id,
+        user_id,
+        "dependency_removed",
+        "prerequisite",
+        f"#{depends_on_task_id} {removed['title']}",
+        None,
+    )
 
 
 @router.get("/tasks/{task_id}/impact")

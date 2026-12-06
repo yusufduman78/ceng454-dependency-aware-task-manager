@@ -17,9 +17,7 @@ from psycopg_pool import ConnectionPool
 
 
 class Database:
-    def __init__(
-        self, url: str, *, timezone: str = "UTC", min_size: int = 1, max_size: int = 10
-    ) -> None:
+    def __init__(self, url: str, *, timezone: str = "UTC", min_size: int = 1, max_size: int = 10) -> None:
         if not url:
             raise RuntimeError("Set DATABASE_URL before starting the API.")
         self.url = url

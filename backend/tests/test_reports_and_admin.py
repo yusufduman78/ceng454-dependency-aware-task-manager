@@ -33,7 +33,9 @@ def test_project_reports(api, today):
     g = api.call(alice, "GET", f"/api/projects/{pid}/graph").json()
     assert len(g["nodes"]) == 4
     assert {(e["source"], e["target"]) for e in g["edges"]} == {
-        (a["task_id"], b["task_id"]), (b["task_id"], c["task_id"])}
+        (a["task_id"], b["task_id"]),
+        (b["task_id"], c["task_id"]),
+    }
 
 
 def test_admin_role_management(api):
@@ -62,6 +64,36 @@ def test_admin_overview(api):
     assert rep["totals"]["users"] == 2 and rep["totals"]["projects"] == 1 and rep["totals"]["tasks"] == 1
     assert rep["projects"][0]["name"] == "Project"
     assert rep["recent_activity"][0]["change_type"] == "created"
+
+
+def test_admin_reports_ignore_archived_tasks(api, today):
+    admin, alice = api.make_user("root", role="admin"), api.make_user("alice")
+    pid = api.project(alice)
+    yesterday = str(today - timedelta(days=1))
+    gone = api.task(alice, pid, "Archived overdue", deadline=yesterday, assignee_id=alice["user_id"])
+    prereq = api.task(alice, pid, "Archived prerequisite")
+    waiting = api.task(alice, pid, "Waiting", depends_on=[prereq["task_id"]], assignee_id=alice["user_id"])
+    hidden = api.task(alice, pid, "Archived waiting", depends_on=[prereq["task_id"]])
+    for t in (gone, prereq, hidden):
+        assert api.call(alice, "DELETE", f"/api/tasks/{t['task_id']}").status_code == 204
+
+    rep = api.call(admin, "GET", "/api/admin/reports/overview").json()
+    assert rep["totals"]["tasks"] == 1 and rep["totals"]["overdue_tasks"] == 0
+    # The archived prerequisite is unfinished, so the active task stays blocked.
+    assert rep["totals"]["blocked_tasks"] == 1
+    assert rep["projects"][0]["tasks"] == 1 and rep["projects"][0]["overdue"] == 0
+    users = api.call(admin, "GET", "/api/admin/users").json()
+    assert next(u for u in users if u["username"] == "alice")["open_tasks"] == 1
+
+    def rows(view):
+        assert api.call(admin, "POST", f"/api/admin/ddl/{view}/create").status_code == 200
+        return api.call(admin, "GET", f"/api/admin/views/{view}").json()["rows"]
+
+    assert rows("report_project_progress")[0]["total_tasks"] == 1
+    workload = rows("report_user_workload")
+    assert next(r for r in workload if r["username"] == "alice")["open_tasks"] == 1
+    assert rows("report_overdue_tasks") == []
+    assert [r["task_id"] for r in rows("report_blocked_tasks")] == [waiting["task_id"]]
 
 
 def test_admin_ddl_create_query_drop_every_object(api):
@@ -94,6 +126,7 @@ def test_admin_ddl_create_query_drop_every_object(api):
 
 def test_seed_data_loads(settings, db):
     from app.main import init_database
+
     init_database(db, settings, force=True, with_seed=True)
     with db.tx() as conn:
         n = conn.execute("SELECT count(*) AS n FROM task").fetchone()["n"]

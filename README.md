@@ -65,6 +65,7 @@ For seeded data and the course presentation, follow the [demo walkthrough](docs/
 cd backend
 uv run --locked pytest
 uv run --locked ruff check app tests
+uv run --locked ruff format --check app tests
 cd ../frontend
 npm test
 npm run lint
