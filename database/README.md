@@ -9,6 +9,7 @@ PostgreSQL schema, integrity constraints, and the Docker image with pgAudit.
 | [`workflow-schema.sql`](workflow-schema.sql) | Owner membership key and the `task_dependency_no_cycle` trigger |
 | [`reset.sql`](reset.sql) | Drops every application table. Used only by `reset-db` and the tests. |
 | [`migrations/`](migrations/) | Upgrades for databases created by earlier versions |
+| [`checks/upgrade.sh`](checks/upgrade.sh) | Upgrades databases from earlier versions and compares them with a fresh one |
 | [`examples/two-project-fixture.sql`](examples/two-project-fixture.sql) | Two-project fixture used in the [relational model](../docs/relational-model.md) experiments |
 | [`docker/Dockerfile`](docker/Dockerfile) | `postgres:16` plus the `postgresql-16-pgaudit` package |
 | [`docker/init/`](docker/init/) | Runs once on a new volume: enables pgAudit, creates `dtm_test`, and creates the `dtm` application role |
@@ -39,6 +40,16 @@ docker compose exec -T db psql -U dtm -d dtm -v ON_ERROR_STOP=1 -f /tmp/database
 ```
 
 A volume created by prototype 1 keeps its original roles, because the init scripts ran with the old settings. Its `dtm` role is the superuser with the password `dtm_dev_password`, and there is no `dtm_bootstrap`. To keep such a volume, set `DTM_APP_PASSWORD=dtm_dev_password` in `.env` and use the same password in `backend/.env`. To get the separate roles, export the data and load it into a new volume. For a native installation, run the same script with `psql -v ON_ERROR_STOP=1 -f database/migrations/002-integrate-prototype.sql` from the repository root.
+
+### Check the upgrade path
+
+[`checks/upgrade.sh`](checks/upgrade.sh) builds databases from the prototype 1, archive, and staged `main` schemas of earlier commits, adds existing rows, and runs the upgrade twice on each. It then confirms that the rows were kept, every owner is a member, and the stored session still matches its token. Each upgraded schema must contain every column, constraint, index, trigger, and function of a fresh database. Objects left from an old schema are listed, such as the unused `auth_session.created_at` column from prototype 1. CI runs the check on every pull request. To run it locally with the database container running, use Bash (Git Bash on Windows) from the repository root:
+
+```sh
+bash database/checks/upgrade.sh
+```
+
+It needs the full Git history and creates and drops databases named `upgrade_*`.
 
 ## Tables
 

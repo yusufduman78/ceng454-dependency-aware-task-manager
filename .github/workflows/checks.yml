@@ -19,6 +19,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the upgrade check reads schemas from earlier commits
 
       # Same files as the README setup, with throwaway passwords for this run.
       - name: Create the local .env files
@@ -54,6 +56,9 @@ jobs:
           docker compose logs db > db.log
           grep -Eq 'AUDIT: SESSION,[0-9]+,[0-9]+,DDL,CREATE TABLE,' db.log
           grep -Eq 'AUDIT: SESSION,[0-9]+,[0-9]+,WRITE,INSERT,TABLE,public.task_dependency,' db.log
+
+      - name: Check the database upgrade path
+        run: bash database/checks/upgrade.sh
 
       - name: Show the database log
         if: failure()
