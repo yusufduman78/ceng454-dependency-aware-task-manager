@@ -93,7 +93,7 @@ GROUP BY t.task_id, t.title, t.status
 ORDER BY depth, t.task_id
 ```
 
-Project reports, the admin overview, and the predefined views count only tasks that are not archived. An archived prerequisite still blocks the tasks that wait for it. They use `count(*) FILTER (WHERE ...)` for progress and workload, and date arithmetic against `current_date` for overdue and upcoming work. The session time zone is set from `APP_TIMEZONE`, so "today" matches the team's calendar. Search uses `ILIKE` with escaped `%` and `_`.
+Project reports, the admin overview, and the predefined views count only tasks that are not archived. An archived prerequisite still blocks the tasks that wait for it. They use `count(*) FILTER (WHERE ...)` for progress and workload, and date arithmetic against `current_date` for overdue and upcoming work. The session time zone is set from `APP_TIMEZONE`, so "today" matches the team's calendar. Search uses `ILIKE` with escaped `%` and `_`. The board's deadline filter keeps tasks whose deadline falls between today and a chosen number of days ahead (`deadline BETWEEN current_date AND current_date + %s`), or tasks with no deadline (`deadline IS NULL`).
 
 ## 5. Access control
 
@@ -121,7 +121,7 @@ Sign-in returns a random 256-bit token. The database stores only its SHA-256 dig
 
 ## 6. Dependency rules and concurrency
 
-A link from task *T* to prerequisite *P* closes a cycle exactly when *T* is already reachable from *P*. The API checks this with a recursive query and, if a cycle exists, returns the shortest cycle path so the interface can show it (see the [demo](demo.md#3-cycle-rejection-under-concurrent-edits)).
+A link from task *T* to prerequisite *P* closes a cycle exactly when *T* is already reachable from *P*. The API checks this with a recursive query and, if a cycle exists, returns the shortest cycle path so the interface can show it. The task dialog lists the path and links to the dependency graph, which outlines the tasks in the loop, draws the existing path in red, and shows the rejected link as a dashed line (see the [demo](demo.md#3-cycle-rejection-under-concurrent-edits)).
 
 A check followed by an insert is not enough on its own. Two requests could each check their link, find no cycle, and commit opposite links. Two mechanisms prevent this:
 
@@ -154,11 +154,12 @@ Checked on 6 December 2026 on Windows 11 with Docker Desktop, PostgreSQL 16 with
 | Backend tests, `uv run --locked pytest` | 39 passed. The 38 tests at the time of the full walkthrough passed on three consecutive runs. |
 | Concurrent cycle rejection ([`test_concurrency.py`](../backend/tests/test_concurrency.py)) | Through the API, opposite links gave one `201` and one `409` with the cycle. Through direct inserts, the trigger rejected the second link with `task_dependency_no_cycle`. One link remained in both cases. |
 | Backend lint, `ruff check app tests` | No findings |
-| Frontend tests, ESLint, production build | 12 tests passed, no lint findings, build succeeded |
+| Frontend tests, ESLint, production build | 12 tests passed, no lint findings, build succeeded. The same checks passed in CI on 7 December 2026, after the report animations and the cycle highlight in the graph were added. |
 | Clean setup from a new clone and Docker volume, following the README | Schema created on first API start; `create-admin` created the first administrator and refused a second |
 | Role and project checks over HTTP | Regular user: `403` for admin endpoints and DDL. Non-member and non-member admin: `403` for the project. No token: `401`. Admin: `200` for view and index create and drop. |
 | pgAudit | `CREATE VIEW`, `CREATE INDEX`, `DROP INDEX`, `DROP VIEW`, and data writes logged. No password hashes or role passwords in the log. |
 | Browser workflows | Sign-in, board, task dialog, a stale-dialog cycle rejection with the cycle path, prerequisite replacement, delay impact, reports, admin redirect for a regular user, non-member denial, and view creation from the admin screen. No console errors. |
+| Continuous integration | Every pull request runs the backend tests against PostgreSQL with pgAudit, ruff, the database upgrade check, and the frontend tests, lint, and build. |
 | Upgrade of a prototype database | [`002-integrate-prototype.sql`](../database/migrations/002-integrate-prototype.sql) ran twice. Task history was kept, the missing owner membership was added, the old session became a valid digest, and the owner membership key was added. |
 
 ## 10. Limitations
@@ -170,6 +171,6 @@ Checked on 6 December 2026 on Windows 11 with Docker Desktop, PostgreSQL 16 with
 
 ## 11. Team process and AI use
 
-Work followed the [contribution workflow](../CONTRIBUTING.md): issues with acceptance criteria, focused PRs, and review by a teammate before merging into `main`. The prototype ([#14](https://github.com/yusufduman78/ceng454-dependency-aware-task-manager/pull/14)), the research notes and relational model ([#15](https://github.com/yusufduman78/ceng454-dependency-aware-task-manager/pull/15), [#16](https://github.com/yusufduman78/ceng454-dependency-aware-task-manager/pull/16)), task archiving ([#17](https://github.com/yusufduman78/ceng454-dependency-aware-task-manager/pull/17)), and the staged API and interface work ([#18](https://github.com/yusufduman78/ceng454-dependency-aware-task-manager/pull/18)–[#22](https://github.com/yusufduman78/ceng454-dependency-aware-task-manager/pull/22)) were integrated under [#13](https://github.com/yusufduman78/ceng454-dependency-aware-task-manager/issues/13).
+Work followed the [contribution workflow](../CONTRIBUTING.md): issues with acceptance criteria and focused PRs into `main`, each checked by CI. Until 6 December 2026 a teammate's approval was required before merging. After that ([#29](https://github.com/yusufduman78/ceng454-dependency-aware-task-manager/pull/29)), approval became optional. The workflow still asks for a teammate's review of changes to the schema, the access rules, or another member's work. The prototype ([#14](https://github.com/yusufduman78/ceng454-dependency-aware-task-manager/pull/14)), the research notes and relational model ([#15](https://github.com/yusufduman78/ceng454-dependency-aware-task-manager/pull/15), [#16](https://github.com/yusufduman78/ceng454-dependency-aware-task-manager/pull/16)), task archiving ([#17](https://github.com/yusufduman78/ceng454-dependency-aware-task-manager/pull/17)), and the staged API and interface work ([#18](https://github.com/yusufduman78/ceng454-dependency-aware-task-manager/pull/18)–[#22](https://github.com/yusufduman78/ceng454-dependency-aware-task-manager/pull/22)) were integrated under [#13](https://github.com/yusufduman78/ceng454-dependency-aware-task-manager/issues/13).
 
 AI coding assistants helped write code, tests, and documentation, and every AI-authored issue, PR, and review is labeled `[AI: ...]` on GitHub. The team reviewed the changes and ran the checks in section 9.
