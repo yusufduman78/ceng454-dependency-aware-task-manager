@@ -1,8 +1,8 @@
 # Prototype 1 architecture
 
-- Status — Proposed
+- Status — Accepted
 - Date — 2026-12-01
-- Issue — none yet
+- Issue — #14, integrated under #13
 - Participants — Ahmet Emir Coşkun (@ahmetemircoskun), İshak Bedir Yorgancı, Yusuf Duman (@yusufduman78)
 
 ## Context and options
@@ -27,4 +27,4 @@ Prototype 1 needs a working database, API, and interface that the whole team can
 - Recursive SQL with `UNION` finds the affected part of the graph; longest-path results (delay impact, critical path) and the shortest cycle path are computed over that subgraph in Python. Enumerating every path in SQL was exponential on dense graphs.
 - Status changes follow the dependencies: blocked tasks cannot start, started tasks cannot gain unfinished prerequisites, and finished tasks cannot be reopened while dependents are under way.
 - The API serves the production build of the interface, so the finished product runs as one server next to the database.
-- Follow-up: draw the ER diagram and review the predefined views and indexes with the team.
+- Follow-up, done: the ER diagram is in [relational-model.md](../relational-model.md), and the predefined views and indexes were reviewed and integrated under #13.
