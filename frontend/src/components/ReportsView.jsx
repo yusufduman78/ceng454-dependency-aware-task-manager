@@ -1,7 +1,19 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api.js'
 import { formatDate, plural } from '../lib/format.js'
+import { DonutChart } from '../arc/donut-chart.tsx'
+import { Gauge } from '../arc/gauge.tsx'
+import { motionTokens } from '../arc/motion-tokens.ts'
+import { motion, useReducedMotion } from 'motion/react'
 import { Avatar, EmptyState, ErrorAlert, PriorityBadge, Spinner, StatCard } from './ui.jsx'
+
+// The band the done share reaches names the state, so it never rests on color alone.
+const PROGRESS_BANDS = [
+  { from: 0, tone: 'warning', label: 'Getting started' },
+  { from: 25, tone: 'accent', label: 'Under way' },
+  { from: 75, tone: 'accent', label: 'Nearly there' },
+  { from: 100, tone: 'success', label: 'Complete' },
+]
 
 function Section({ title, icon, children, count }) {
   return (
@@ -19,6 +31,7 @@ function Section({ title, icon, children, count }) {
 export default function ReportsView({ project, version, openTask }) {
   const [rep, setRep] = useState(null)
   const [error, setError] = useState(null)
+  const reduceMotion = useReducedMotion()
 
   useEffect(() => {
     api.reports(project.project_id).then(setRep).catch(setError)
@@ -27,7 +40,6 @@ export default function ReportsView({ project, version, openTask }) {
   if (error) return <ErrorAlert error={error} />
   if (!rep) return <Spinner />
   const s = rep.summary
-  const pct = (n) => (s.total ? (100 * n) / s.total : 0)
   const maxLoad = Math.max(1, ...rep.workload.map((w) => w.open_estimated_days))
 
   const TaskBtn = ({ t }) => (
@@ -39,23 +51,41 @@ export default function ReportsView({ project, version, openTask }) {
   return (
     <div className="row g-3">
       <div className="col-6 col-xl-2"><StatCard label="Tasks" value={s.total} icon="bi-list-task" /></div>
-      <div className="col-6 col-xl-2"><StatCard label="Done" value={`${Number(s.percent_done)}%`} icon="bi-check2-circle" tone="success" hint={`${s.done} of ${s.total}`} /></div>
+      <div className="col-6 col-xl-2"><StatCard label="Done" value={Number(s.percent_done)} suffix="%" icon="bi-check2-circle" tone="success" hint={`${s.done} of ${s.total}`} /></div>
       <div className="col-6 col-xl-2"><StatCard label="In progress" value={s.in_progress} icon="bi-play-circle" tone="primary" /></div>
       <div className="col-6 col-xl-2"><StatCard label="Blocked" value={s.blocked} icon="bi-lock" tone="danger" /></div>
       <div className="col-6 col-xl-2"><StatCard label="Overdue" value={s.overdue} icon="bi-alarm" tone="warning" /></div>
-      <div className="col-6 col-xl-2"><StatCard label="Work remaining" value={`${s.remaining_days}d`} icon="bi-hourglass-split" tone="info" hint={`${s.unassigned} unassigned`} /></div>
+      <div className="col-6 col-xl-2"><StatCard label="Work remaining" value={Number(s.remaining_days)} suffix="d" icon="bi-hourglass-split" tone="info" hint={`${s.unassigned} unassigned`} /></div>
 
-      <div className="col-12">
-        <div className="card border-0 shadow-sm">
-          <div className="card-body">
-            <div className="fw-semibold mb-2">Progress</div>
-            <div className="progress-stacked" style={{ height: 22 }}>
-              <div className="progress" style={{ width: `${pct(s.done)}%` }}><div className="progress-bar bg-success">{s.done > 0 && `Done ${s.done}`}</div></div>
-              <div className="progress" style={{ width: `${pct(s.in_progress)}%` }}><div className="progress-bar">{s.in_progress > 0 && `In progress ${s.in_progress}`}</div></div>
-              <div className="progress" style={{ width: `${pct(s.todo)}%` }}><div className="progress-bar bg-secondary">{s.todo > 0 && `To do ${s.todo}`}</div></div>
-            </div>
+      <div className="col-12 col-lg-5 col-xl-4">
+        <Section title="Progress" icon="bi-speedometer2">
+          <div className="d-flex justify-content-center">
+            <Gauge
+              value={Number(s.percent_done)}
+              label="Done"
+              detail={`${s.done} of ${plural(s.total, 'task')}`}
+              thresholds={PROGRESS_BANDS}
+            />
           </div>
-        </div>
+        </Section>
+      </div>
+
+      <div className="col-12 col-lg-7 col-xl-8">
+        <Section title="Tasks by status" icon="bi-pie-chart">
+          <DonutChart
+            label="Tasks by status"
+            unit="tasks"
+            totalLabel="Total"
+            size={190}
+            thickness={22}
+            data={[
+              { key: 'done', label: 'Done', value: s.done, color: 'var(--success)' },
+              { key: 'in_progress', label: 'In progress', value: s.in_progress, color: 'var(--accent)' },
+              { key: 'todo', label: 'To do', value: s.todo, color: '#adb5bd' },
+            ]}
+            emptyLabel="No tasks yet"
+          />
+        </Section>
       </div>
 
       <div className="col-12">
@@ -69,12 +99,18 @@ export default function ReportsView({ project, version, openTask }) {
               </div>
               <div className="d-flex flex-wrap align-items-center gap-2">
                 {rep.critical_path.tasks.map((t, i) => (
-                  <span key={t.task_id} className="d-flex align-items-center gap-2">
+                  <motion.span
+                    key={t.task_id}
+                    className="d-flex align-items-center gap-2"
+                    initial={reduceMotion ? false : { opacity: 0, x: -8 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{ ...motionTokens.spring.smooth, delay: i * 0.12 }}
+                  >
                     {i > 0 && <i className="bi bi-arrow-right text-body-tertiary" />}
                     <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => openTask(t.task_id)}>
                       #{t.task_id} {t.title}
                     </button>
-                  </span>
+                  </motion.span>
                 ))}
               </div>
             </>
@@ -87,7 +123,7 @@ export default function ReportsView({ project, version, openTask }) {
           <table className="table table-sm align-middle mb-0">
             <thead><tr><th>Member</th><th className="text-end">To do</th><th className="text-end">In progress</th><th className="text-end">Done</th><th className="text-end">Overdue</th><th style={{ width: '30%' }}>Open work</th></tr></thead>
             <tbody>
-              {rep.workload.map((w) => (
+              {rep.workload.map((w, i) => (
                 <tr key={w.user_id}>
                   <td><Avatar name={w.full_name} size={22} /> <span className="ms-1">{w.full_name}</span></td>
                   <td className="text-end">{w.todo}</td>
@@ -97,7 +133,12 @@ export default function ReportsView({ project, version, openTask }) {
                   <td>
                     <div className="d-flex align-items-center gap-2">
                       <div className="progress flex-grow-1" style={{ height: 8 }}>
-                        <div className="progress-bar" style={{ width: `${(100 * w.open_estimated_days) / maxLoad}%` }} />
+                        <motion.div
+                          className="progress-bar"
+                          initial={reduceMotion ? false : { width: 0 }}
+                          animate={{ width: `${(100 * w.open_estimated_days) / maxLoad}%` }}
+                          transition={{ ...motionTokens.spring.smooth, delay: i * motionTokens.stagger.item * 2 }}
+                        />
                       </div>
                       <span className="small text-body-secondary">{w.open_estimated_days}d</span>
                     </div>

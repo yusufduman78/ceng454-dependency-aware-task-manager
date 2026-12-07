@@ -243,7 +243,11 @@ export default function TaskModal({ taskId, project, graph, onClose, onChanged, 
       onClose={requestClose}
       size="modal-xl"
     >
-      <ErrorAlert error={error} onClose={() => setError(null)} />
+      <ErrorAlert
+        error={error}
+        onClose={() => setError(null)}
+        cycleHref={task ? (ids) => `/projects/${task.project_id}/graph?cycle=${ids.join(',')}` : undefined}
+      />
       {!task ? (
         !error && <Spinner />
       ) : (
