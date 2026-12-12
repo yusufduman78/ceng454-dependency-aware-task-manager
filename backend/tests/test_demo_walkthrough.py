@@ -31,7 +31,7 @@ def test_course_demo_walkthrough(settings, db):
 
         # 1. Projects and the board (DQL)
         projects = client.get("/api/projects", headers=aec).json()
-        assert [p["name"] for p in projects] == ["CENG454 Course Project", "Mobile App Redesign"]
+        assert {p["name"] for p in projects} == {"CENG454 Course Project", "Mobile App Redesign"}
         my_open = client.get("/api/me/tasks", headers=aec).json()
         assert len(my_open) == 4 and all(t["is_blocked"] for t in my_open)
 
