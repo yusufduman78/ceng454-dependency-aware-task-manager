@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { motion, useReducedMotion } from 'motion/react'
-import { cycleLinks, downstream, layoutGraph, parseCycleParam, routePath, upstream } from '../lib/graph.js'
+import { api } from '../api.js'
+import { plural } from '../lib/format.js'
+import { criticalPathLinks, cycleLinks, downstream, layoutGraph, parseCycleParam, routePath, upstream } from '../lib/graph.js'
 import { motionTokens } from '../arc/motion-tokens.ts'
-import { EmptyState } from './ui.jsx'
+import { EmptyState, StatusBadge } from './ui.jsx'
 
 const NODE_W = 190
 const NODE_H = 58
@@ -38,18 +40,38 @@ function truncate(s, n = 24) {
   return s.length > n ? `${s.slice(0, n - 1)}…` : s
 }
 
-export default function GraphView({ graph, openTask, reload }) {
+export default function GraphView({ project, graph, version, openTask, reload }) {
   const [selected, setSelected] = useState(null)
+  const [fallbackCriticalPath, setFallbackCriticalPath] = useState(null)
   const layout = useMemo(
     () => layoutGraph(graph.nodes, graph.edges, { nodeWidth: NODE_W, nodeHeight: NODE_H, colWidth: 250, rowHeight: 84 }),
     [graph],
   )
+  const nodesById = useMemo(() => new Map(graph.nodes.map((n) => [n.task_id, n])), [graph.nodes])
   const related = useMemo(() => {
     if (selected === null) return null
     return { up: upstream(selected, graph.edges), down: downstream(selected, graph.edges) }
   }, [selected, graph.edges])
   const [params, setParams] = useSearchParams()
   const reduceMotion = useReducedMotion()
+
+  // Prefer critical_path returned directly by /graph; fall back to /reports if an older API omits it.
+  useEffect(() => {
+    if (graph.critical_path !== undefined || !project?.project_id) return
+    let alive = true
+    api.reports(project.project_id).then((r) => alive && setFallbackCriticalPath(r.critical_path)).catch(() => {})
+    return () => {
+      alive = false
+    }
+  }, [graph.critical_path, project?.project_id, version])
+
+  const criticalData = graph.critical_path ?? fallbackCriticalPath
+  const critical = useMemo(() => {
+    const links = criticalPathLinks(criticalData?.tasks)
+    if (!links || ![...links.nodes].every((id) => layout.positions.has(id))) return null
+    return { ...links, total_days: criticalData.total_days, tasks: criticalData.tasks }
+  }, [criticalData, layout])
+
   // A cycle rejected in the task dialog, passed as ?cycle=8,4,8. It is shown
   // only while every task in it is still on the graph.
   const cycle = useMemo(() => {
@@ -57,6 +79,8 @@ export default function GraphView({ graph, openTask, reload }) {
     if (!links || ![...links.nodes].every((id) => layout.positions.has(id))) return null
     return { ...links, keys: new Set(links.existing.map((e) => `${e.source}-${e.target}`)) }
   }, [params, layout])
+  const criticalActive = !cycle && params.get('focus') === 'critical' && Boolean(critical)
+
   // The rejection may come from links someone else added after this page
   // loaded, so fetch the graph again before showing the path.
   const cycleParam = params.get('cycle')
@@ -66,14 +90,22 @@ export default function GraphView({ graph, openTask, reload }) {
   // Bring the loop into view when the graph is wider than the screen.
   const scroller = useRef(null)
   useEffect(() => {
-    if (!cycle || !scroller.current) return
-    const first = scroller.current.querySelector('.node.g-cycle')
+    if ((!cycle && !criticalActive) || !scroller.current) return
+    const first = scroller.current.querySelector(cycle ? '.node.g-cycle' : '.node.g-critical')
     first?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: reduceMotion ? 'auto' : 'smooth' })
-  }, [cycle, reduceMotion])
+  }, [cycle, criticalActive, reduceMotion])
   const pathShown = cycle && cycle.existing.every((e) => layout.routes.some((r) => r.source === e.source && r.target === e.target))
   const clearCycle = () => {
     const next = new URLSearchParams(params)
     next.delete('cycle')
+    setParams(next, { replace: true })
+  }
+  const toggleCritical = () => {
+    const next = new URLSearchParams(params)
+    next.delete('cycle')
+    if (criticalActive) next.delete('focus')
+    else next.set('focus', 'critical')
+    setSelected(null)
     setParams(next, { replace: true })
   }
 
@@ -83,6 +115,7 @@ export default function GraphView({ graph, openTask, reload }) {
 
   const tone = (id) => {
     if (cycle) return cycle.nodes.has(id) ? 'g-cycle' : 'g-dim'
+    if (criticalActive) return critical.nodes.has(id) ? 'g-critical' : 'g-dim'
     if (!related) return ''
     if (id === selected) return 'g-selected'
     if (related.up.has(id)) return 'g-up'
@@ -90,7 +123,7 @@ export default function GraphView({ graph, openTask, reload }) {
     return 'g-dim'
   }
   const edgeTone = (e) => {
-    if (cycle) return 'e-dim'
+    if (cycle || criticalActive) return 'e-dim'
     if (!related) return ''
     const inUp = (related.up.has(e.source) || e.source === selected) && (related.up.has(e.target) || e.target === selected)
     const inDown = (related.down.has(e.target) || e.target === selected) && (related.down.has(e.source) || e.source === selected)
@@ -98,6 +131,7 @@ export default function GraphView({ graph, openTask, reload }) {
     if (inDown) return 'e-down'
     return 'e-dim'
   }
+  const selectedNode = selected !== null ? nodesById.get(selected) : null
 
   return (
     <div className="card border-0 shadow-sm">
@@ -107,8 +141,19 @@ export default function GraphView({ graph, openTask, reload }) {
           <span><span className="legend g-progress" />In progress</span>
           <span><span className="legend g-done" />Done</span>
           <span><span className="legend g-blocked" />Blocked</span>
+          {critical && (
+            <button
+              type="button"
+              className={`btn btn-sm ${criticalActive ? 'btn-warning text-dark fw-semibold' : 'btn-outline-secondary'}`}
+              onClick={toggleCritical}
+              aria-pressed={criticalActive}
+            >
+              <i className="bi bi-signpost-split me-1" />
+              Critical path ({critical.total_days}d)
+            </button>
+          )}
           <span className="text-body-secondary ms-auto">
-            Click a task to highlight its <span className="text-primary fw-semibold">prerequisites</span> and{' '}
+            Click a task to inspect its <span className="text-primary fw-semibold">prerequisites</span> and{' '}
             <span className="text-warning-emphasis fw-semibold">dependents</span>; double-click to open it.
           </span>
         </div>
@@ -122,6 +167,50 @@ export default function GraphView({ graph, openTask, reload }) {
             <button type="button" className="btn btn-sm btn-outline-danger" onClick={clearCycle}>Clear</button>
           </div>
         )}
+        {criticalActive && (
+          <div className="alert alert-warning d-flex flex-wrap align-items-center gap-2 py-2 small" role="status">
+            <i className="bi bi-signpost-split" />
+            <div className="flex-grow-1">
+              <span className="fw-semibold">Critical path ({plural(critical.total_days, 'day')} in sequence):</span>{' '}
+              {critical.tasks.map((t, i) => (
+                <span key={t.task_id}>
+                  {i > 0 && <i className="bi bi-arrow-right mx-1 text-body-secondary" />}
+                  <button
+                    type="button"
+                    className="btn btn-link btn-sm p-0 align-baseline text-decoration-none fw-semibold text-reset"
+                    onClick={() => openTask(t.task_id)}
+                  >
+                    #{t.task_id} {t.title}
+                  </button>
+                </span>
+              ))}
+            </div>
+            <button type="button" className="btn btn-sm btn-outline-dark" onClick={toggleCritical}>Clear</button>
+          </div>
+        )}
+        {selectedNode && !cycle && (
+          <div className="alert alert-light border d-flex flex-wrap align-items-center gap-2 py-2 small" role="status">
+            <span className="fw-semibold">#{selectedNode.task_id} {selectedNode.title}</span>
+            <StatusBadge status={selectedNode.status} />
+            {selectedNode.estimated_days != null && (
+              <span className="badge text-bg-light border">{selectedNode.estimated_days}d est.</span>
+            )}
+            {selectedNode.is_blocked && <span className="badge text-bg-danger-subtle text-danger-emphasis">Blocked</span>}
+            {selectedNode.is_overdue && <span className="badge text-bg-warning-subtle text-warning-emphasis">Overdue</span>}
+            <span className="text-body-secondary">
+              {plural(related?.up.size || 0, 'upstream task')} · {plural(related?.down.size || 0, 'downstream task')}
+            </span>
+            <div className="d-flex align-items-center gap-2 ms-auto">
+              <button type="button" className="btn btn-sm btn-outline-primary" onClick={() => openTask(selectedNode.task_id, 'impact')}>
+                <i className="bi bi-lightning-charge me-1" />Analyze delay impact
+              </button>
+              <button type="button" className="btn btn-sm btn-primary" onClick={() => openTask(selectedNode.task_id)}>
+                Open task
+              </button>
+              <button type="button" className="btn-close btn-sm" aria-label="Clear selection" onClick={() => setSelected(null)} />
+            </div>
+          </div>
+        )}
         <div className="graph-scroll" ref={scroller}>
           <svg width={layout.width} height={layout.height + (cycle ? CYCLE_MARGIN : 0)} className="dep-graph" onClick={() => setSelected(null)} role="img" aria-label="Task dependency graph">
             <defs>
@@ -131,12 +220,28 @@ export default function GraphView({ graph, openTask, reload }) {
               <marker id="arrow-cycle" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
                 <path d="M 0 0 L 10 5 L 0 10 z" fill="#dc3545" />
               </marker>
+              <marker id="arrow-critical" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M 0 0 L 10 5 L 0 10 z" fill="#d97706" />
+              </marker>
             </defs>
             {layout.routes.map((r) => {
               const d = routePath(r, layout.positions, { nodeWidth: NODE_W, nodeHeight: NODE_H })
               if (!d) return null
               return <path key={`${r.source}-${r.target}`} className={`edge ${edgeTone(r)}`} d={d} markerEnd="url(#arrow)" />
             })}
+            {criticalActive && layout.routes
+              .filter((r) => critical.keys.has(`${r.source}-${r.target}`))
+              .map((r, i) => (
+                <motion.path
+                  key={`critical-${r.source}-${r.target}`}
+                  className="edge e-critical"
+                  d={routePath(r, layout.positions, { nodeWidth: NODE_W, nodeHeight: NODE_H })}
+                  markerEnd="url(#arrow-critical)"
+                  initial={reduceMotion ? false : { pathLength: 0 }}
+                  animate={{ pathLength: 1 }}
+                  transition={{ duration: motionTokens.duration.standard, ease: motionTokens.ease.inOut, delay: 0.1 + i * 0.14 }}
+                />
+              ))}
             {cycle && layout.routes
               .filter((r) => cycle.keys.has(`${r.source}-${r.target}`))
               .map((r, i) => (
@@ -166,17 +271,28 @@ export default function GraphView({ graph, openTask, reload }) {
             })()}
             {graph.nodes.map((n) => {
               const p = layout.positions.get(n.task_id)
+              const meta = [
+                `#${n.task_id}`,
+                n.estimated_days != null ? `${n.estimated_days}d` : null,
+                n.is_overdue ? 'overdue' : null,
+                n.archived_at ? 'archived' : null,
+              ].filter(Boolean).join(' · ')
               return (
                 <g key={n.task_id} transform={`translate(${p.x},${p.y})`}
                   className={`node ${nodeClass(n)} ${tone(n.task_id)}`}
                   onClick={(ev) => {
                     ev.stopPropagation()
+                    if (criticalActive) {
+                      const next = new URLSearchParams(params)
+                      next.delete('focus')
+                      setParams(next, { replace: true })
+                    }
                     setSelected(n.task_id === selected ? null : n.task_id)
                   }}
                   onDoubleClick={() => openTask(n.task_id)}>
                   <title>{`#${n.task_id} ${n.title}`}</title>
                   <rect width={NODE_W} height={NODE_H} rx="10" />
-                  <text x="12" y="22" className="node-id">#{n.task_id}{n.is_overdue ? '  · overdue' : ''}</text>
+                  <text x="12" y="22" className="node-id">{meta}</text>
                   <text x="12" y="42" className="node-title">{truncate(n.title)}</text>
                   {n.is_blocked && <text x={NODE_W - 22} y="22" className="node-lock">🔒</text>}
                 </g>

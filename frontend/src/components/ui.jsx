@@ -2,7 +2,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { daysUntil, formatDate, priorityInfo, relativeDeadline, statusInfo } from '../lib/format.js'
-import { AnimatedCounter } from '../arc/animated-counter.tsx'
 
 export function Spinner({ className = '' }) {
   return (
@@ -146,7 +145,7 @@ export function Modal({ title, onClose, children, footer, size = '', centered = 
     <>
       <div ref={dialogRef} className="modal d-block" tabIndex="-1" role="dialog" aria-modal="true" aria-labelledby={titleId} style={{ zIndex: 1055 + depth * 20 }}
         onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-        <div className={`modal-dialog modal-dialog-scrollable ${centered ? 'modal-dialog-centered' : ''} ${size}`}>
+        <div className={`modal-dialog modal-dialog-scrollable modal-dialog-enter ${centered ? 'modal-dialog-centered' : ''} ${size}`}>
           <div className="modal-content shadow">
             <div className="modal-header">
               <h5 id={titleId} className="modal-title">{title}</h5>
@@ -159,26 +158,6 @@ export function Modal({ title, onClose, children, footer, size = '', centered = 
       </div>
       <div className="modal-backdrop show" style={{ zIndex: 1050 + depth * 20 }} />
     </>
-  )
-}
-
-// A numeric value rolls into place like an odometer; text values render as is.
-export function StatCard({ label, value, suffix = '', icon, tone = 'primary', hint }) {
-  return (
-    <div className="card stat-card h-100 border-0 shadow-sm">
-      <div className="card-body d-flex align-items-center gap-3">
-        <div className={`stat-icon bg-${tone}-subtle text-${tone}-emphasis`}>
-          <i className={`bi ${icon}`} />
-        </div>
-        <div>
-          <div className="stat-value fs-4 fw-semibold lh-1">
-            {typeof value === 'number' ? <AnimatedCounter value={value} suffix={suffix} animateOnView /> : `${value}${suffix}`}
-          </div>
-          <div className="small text-body-secondary">{label}</div>
-          {hint && <div className="small text-body-tertiary">{hint}</div>}
-        </div>
-      </div>
-    </div>
   )
 }
 

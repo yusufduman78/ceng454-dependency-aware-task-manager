@@ -3,7 +3,8 @@ import { NavLink, Route, Routes } from 'react-router-dom'
 import { api } from '../api.js'
 import { useAuth } from '../auth.jsx'
 import { useConfirm, useToast } from '../components/feedback.jsx'
-import { Avatar, ErrorAlert, Modal, Spinner, StatCard } from '../components/ui.jsx'
+import { Avatar, ErrorAlert, Modal, Spinner } from '../components/ui.jsx'
+import { StatCard } from '../components/StatCard.jsx'
 import { describeHistory, formatDate, formatDateTime } from '../lib/format.js'
 
 function Overview() {
