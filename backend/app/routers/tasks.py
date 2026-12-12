@@ -98,6 +98,7 @@ def list_tasks(
     assignee_id: int | None = None,
     unassigned: bool = False,
     blocked: bool | None = None,
+    ready: bool | None = None,
     overdue: bool | None = None,
     due_within: int | None = Query(default=None, ge=0, le=365),
     no_deadline: bool = False,
@@ -120,6 +121,10 @@ def list_tasks(
     if blocked is not None:
         where.append("(x.status <> 'done' AND x.open_prerequisite_count > 0) = %s")
         params.append(blocked)
+    if ready is not None:
+        # Ready: unfinished and every prerequisite is done, so work can start now.
+        where.append("(x.status <> 'done' AND x.open_prerequisite_count = 0) = %s")
+        params.append(ready)
     if overdue is not None:
         where.append("x.is_overdue = %s")
         params.append(overdue)

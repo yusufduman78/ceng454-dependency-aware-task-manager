@@ -293,7 +293,13 @@ def delay_impact(conn: psycopg.Connection, task_id: int, delay_days: int) -> lis
 
 
 def critical_path(conn: psycopg.Connection, project_id: int) -> dict:
-    """Longest chain of unfinished work (sum of estimates) through the project's DAG."""
+    """Longest chain of unfinished work (sum of estimates) through the project's DAG.
+
+    Archived tasks are deliberately not filtered out. An unfinished archived
+    prerequisite still blocks the tasks that wait for it, so its estimate stays
+    on the chain until it is completed or the link is removed, even though the
+    board and the report summary counts ignore archived tasks.
+    """
     tasks = {
         r["task_id"]: r
         for r in conn.execute(
@@ -333,6 +339,7 @@ def critical_path(conn: psycopg.Connection, project_id: int) -> dict:
     return {
         "total_days": best[end],
         "tasks": [
-            {k: tasks[t][k] for k in ("task_id", "title", "status", "deadline")} for t in reversed(path)
+            {k: tasks[t][k] for k in ("task_id", "title", "status", "deadline", "estimated_days")}
+            for t in reversed(path)
         ],
     }

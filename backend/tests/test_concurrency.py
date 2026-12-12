@@ -11,6 +11,8 @@ from concurrent.futures import ThreadPoolExecutor
 
 import psycopg
 
+from app.db import Database
+
 _INSERT_LINK = "INSERT INTO task_dependency (project_id, task_id, depends_on_task_id) VALUES (%s, %s, %s)"
 
 
@@ -84,3 +86,16 @@ def test_api_rejects_concurrent_opposite_links(api, db, settings):
     rejected = next(r for r in responses if r.status_code == 409)
     assert len(rejected.json()["detail"]["cycle"]) == 3
     assert len(_links(db, pid)) == 1
+
+
+def test_api_connections_pin_read_committed(settings, monkeypatch):
+    # The locking above assumes READ COMMITTED even if the server default differs.
+    monkeypatch.setenv("PGOPTIONS", "-c default_transaction_isolation=serializable")
+    database = Database(settings.database_url, timezone=settings.timezone, max_size=1)
+    database.open()
+    try:
+        with database.tx() as conn:
+            level = conn.execute("SELECT current_setting('transaction_isolation') AS level").fetchone()
+    finally:
+        database.close()
+    assert level["level"] == "read committed"

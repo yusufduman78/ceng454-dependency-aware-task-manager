@@ -188,6 +188,31 @@ def test_filters(api, today):
     assert tasks("q=%25") == []  # LIKE wildcards are escaped
 
 
+def test_ready_filter(api):
+    alice, _, pid = _setup(api)
+    free = api.task(alice, pid, "Free")
+    api.task(alice, pid, "Waiting", depends_on=[free["task_id"]])
+    finished = api.task(alice, pid, "Finished")
+    assert (
+        api.call(alice, "PATCH", f"/api/tasks/{finished['task_id']}", json={"status": "done"}).status_code
+        == 200
+    )
+    api.task(alice, pid, "Unblocked", depends_on=[finished["task_id"]])
+    started = api.task(alice, pid, "Started")
+    api.call(alice, "PATCH", f"/api/tasks/{started['task_id']}", json={"status": "in_progress"})
+
+    def tasks(qs):
+        rows = api.call(alice, "GET", f"/api/projects/{pid}/tasks?{qs}").json()
+        return sorted(t["title"] for t in rows)
+
+    # Ready means unfinished with every prerequisite done.
+    assert tasks("ready=true") == ["Free", "Started", "Unblocked"]
+    assert tasks("ready=false") == ["Finished", "Waiting"]
+    assert tasks("ready=true&status=todo") == ["Free", "Unblocked"]
+    assert tasks("ready=true&blocked=true") == []
+    assert api.call(alice, "GET", f"/api/projects/{pid}/tasks?ready=maybe").status_code == 422
+
+
 def test_deadline_filters(api, today):
     alice, _, pid = _setup(api)
     for title, offset in (("Late", -1), ("Today", 0), ("Soon", 7), ("Later", 8)):

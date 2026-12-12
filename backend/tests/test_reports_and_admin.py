@@ -27,15 +27,48 @@ def test_project_reports(api, today):
     assert [t["task_id"] for t in rep["upcoming"]] == [b["task_id"]]
     assert [t["task_id"] for t in rep["critical_path"]["tasks"]] == [a["task_id"], b["task_id"], c["task_id"]]
     assert rep["critical_path"]["total_days"] == 8
+    assert [t["estimated_days"] for t in rep["critical_path"]["tasks"]] == [2, 5, 1]
     bob_load = next(w for w in rep["workload"] if w["username"] == "bob")
     assert bob_load["todo"] == 1 and bob_load["overdue"] == 1 and bob_load["open_estimated_days"] == 2
 
     g = api.call(alice, "GET", f"/api/projects/{pid}/graph").json()
     assert len(g["nodes"]) == 4
+    assert {n["task_id"]: n["estimated_days"] for n in g["nodes"]} == {
+        a["task_id"]: 2,
+        b["task_id"]: 5,
+        c["task_id"]: 1,
+        d["task_id"]: 1,
+    }
     assert {(e["source"], e["target"]) for e in g["edges"]} == {
         (a["task_id"], b["task_id"]),
         (b["task_id"], c["task_id"]),
     }
+    assert g["critical_path"] == rep["critical_path"]
+
+
+def test_critical_path_keeps_archived_unfinished_prerequisites(api):
+    alice = api.make_user("alice")
+    pid = api.project(alice)
+    prereq = api.task(alice, pid, "Archived prerequisite", estimated_days=4)
+    waiting = api.task(alice, pid, "Waiting", estimated_days=2, depends_on=[prereq["task_id"]])
+    side = api.task(alice, pid, "Side task", estimated_days=5)
+    assert api.call(alice, "DELETE", f"/api/tasks/{prereq['task_id']}").status_code == 204
+
+    rep = api.call(alice, "GET", f"/api/projects/{pid}/reports").json()
+    # The summary ignores the archived task, but it still blocks Waiting, so
+    # its estimate stays on the critical path (4 + 2 beats the 5-day side task).
+    assert rep["summary"]["total"] == 2 and rep["summary"]["remaining_days"] == 7
+    path = rep["critical_path"]
+    assert [t["task_id"] for t in path["tasks"]] == [prereq["task_id"], waiting["task_id"]]
+    assert path["total_days"] == 6
+    graph = api.call(alice, "GET", f"/api/projects/{pid}/graph").json()
+    assert graph["critical_path"] == path
+
+    # Once the archived prerequisite is done, it leaves the chain.
+    r = api.call(alice, "PATCH", f"/api/tasks/{prereq['task_id']}", json={"status": "done"})
+    assert r.status_code == 200, r.text
+    path = api.call(alice, "GET", f"/api/projects/{pid}/reports").json()["critical_path"]
+    assert [t["task_id"] for t in path["tasks"]] == [side["task_id"]] and path["total_days"] == 5
 
 
 def test_admin_role_management(api):
