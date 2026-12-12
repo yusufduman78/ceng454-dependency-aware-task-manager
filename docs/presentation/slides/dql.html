@@ -1,0 +1,30 @@
+<section id="dql">
+<div class="head">
+<p class="eyebrow">DQL · Queries</p>
+<h2>Recursive queries follow the prerequisite chain</h2>
+</div>
+<div class="split">
+<div class="code rise" style="--i:0;width:980px;box-sizing:border-box;">
+<p class="cm">-- Everything #10 waits for, directly or not</p>
+<p><span class="kw">WITH RECURSIVE</span> chain (task_id, depth) <span class="kw">AS</span> (</p>
+<p>&#160;&#160;&#160;&#160;<span class="kw">SELECT</span> depends_on_task_id, 1</p>
+<p>&#160;&#160;&#160;&#160;<span class="kw">FROM</span> task_dependency <span class="kw">WHERE</span> task_id = 10</p>
+<p>&#160;&#160;<span class="hl">UNION</span></p>
+<p>&#160;&#160;&#160;&#160;<span class="kw">SELECT</span> d.depends_on_task_id, c.depth + 1</p>
+<p>&#160;&#160;&#160;&#160;<span class="kw">FROM</span> task_dependency d</p>
+<p>&#160;&#160;&#160;&#160;<span class="kw">JOIN</span> chain c <span class="kw">ON</span> d.task_id = c.task_id</p>
+<p>)</p>
+<p><span class="kw">SELECT</span> t.task_id, t.title, min(c.depth) <span class="kw">AS</span> depth</p>
+<p><span class="kw">FROM</span> chain c <span class="kw">JOIN</span> task t <span class="kw">USING</span> (task_id)</p>
+<p><span class="kw">GROUP BY</span> t.task_id, t.title <span class="kw">ORDER BY</span> depth;</p>
+</div>
+<div class="points" style="flex:1;">
+<div class="point rise" style="--i:1;"><h3>Joins and EXISTS</h3><p>The board’s blocked flag is an EXISTS subquery over unfinished prerequisites.</p></div>
+<div class="point rise" style="--i:2;"><h3>Recursive CTEs</h3><p>Upstream and downstream chains; UNION visits a shared prerequisite once.</p></div>
+<div class="point rise" style="--i:3;"><h3>Reports</h3><p>count(*) FILTER (WHERE …) for progress and workload; dates against current_date.</p></div>
+<div class="point rise" style="--i:4;"><h3>Search</h3><p>ILIKE with escaped % and _ wildcards.</p></div>
+</div>
+</div>
+<div class="footer"><p>Dependency-Aware Task Manager</p><p class="pageno"></p></div>
+<aside>Speaker: İshak. All reads are handwritten SELECT statements. The key one is the recursive CTE: starting from a task, it follows prerequisite links until there are none left, which gives the full chain the task waits for. UNION, not UNION ALL, keeps a shared prerequisite from being visited twice. The board uses joins and an EXISTS subquery to mark blocked tasks, reports use FILTER aggregates, and search uses ILIKE with the wildcards escaped.</aside>
+</section>

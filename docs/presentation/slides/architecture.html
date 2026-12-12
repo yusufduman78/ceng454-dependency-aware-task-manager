@@ -1,0 +1,32 @@
+<section id="architecture">
+<div class="head">
+<p class="eyebrow">Architecture</p>
+<h2>Three layers, with the rules in the database</h2>
+</div>
+<div class="row" style="align-items:stretch;flex:1;gap:0;">
+<div class="card rise" style="--i:0;">
+<p class="tag">Interface</p>
+<h3>React + Bootstrap</h3>
+<p>Board, task dialog, dependency graph, reports and administration screens.</p>
+</div>
+<x-connector head="end" style="width:72px;color:#9a97c8;border-width:4px;align-self:center;height:4px;"></x-connector>
+<div class="card rise" style="--i:1;">
+<p class="tag">API</p>
+<h3>FastAPI + psycopg 3</h3>
+<p>Sessions, role and project checks, one transaction per request, handwritten SQL.</p>
+</div>
+<x-connector head="end" style="width:72px;color:#9a97c8;border-width:4px;align-self:center;height:4px;"></x-connector>
+<div class="card rise" style="--i:2;border-color:var(--accent);">
+<p class="tag">Database</p>
+<h3>PostgreSQL 16 + pgAudit</h3>
+<p>Keys, checks, the cycle trigger, reporting views and indexes, and the audit log.</p>
+</div>
+</div>
+<div class="row rise" style="--i:3;gap:24px;">
+<p style="background:var(--accent-soft);color:#2e2a8f;border-radius:999px;padding:14px 32px;font-size:26px;font-weight:600;">No ORM or query builder</p>
+<p style="background:var(--accent-soft);color:#2e2a8f;border-radius:999px;padding:14px 32px;font-size:26px;font-weight:600;">Every value is a bound parameter</p>
+<p style="background:var(--accent-soft);color:#2e2a8f;border-radius:999px;padding:14px 32px;font-size:26px;font-weight:600;">Runs in Docker</p>
+</div>
+<div class="footer"><p>Dependency-Aware Task Manager</p><p class="pageno"></p></div>
+<aside>Speaker: Yusuf (shared). The browser talks to a FastAPI backend, which talks to PostgreSQL through psycopg. As the course requires, there is no ORM and no query builder: every statement is written by hand and every value is passed as a parameter. Important rules live in the database itself, so they hold even for writes that bypass the API.</aside>
+</section>

@@ -1,0 +1,31 @@
+<section id="verification" class="alt">
+<div class="head">
+<p class="eyebrow">Verification</p>
+<h2>Tested on every pull request</h2>
+</div>
+<div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:32px;flex:1;">
+<div class="card rise" style="--i:0;">
+<p class="num">45</p>
+<h3 style="font-size:32px;">backend tests</h3>
+<p style="font-size:26px;">Against PostgreSQL with pgAudit, including the whole demo script.</p>
+</div>
+<div class="card rise" style="--i:1;">
+<p class="num">21</p>
+<h3 style="font-size:32px;">frontend tests</h3>
+<p style="font-size:26px;">Plus ESLint and a production build.</p>
+</div>
+<div class="card rise" style="--i:2;">
+<p class="num" style="color:var(--danger);">1</p>
+<h3 style="font-size:32px;">link survives</h3>
+<p style="font-size:26px;">When two opposite links are written at the same moment.</p>
+</div>
+<div class="card rise" style="--i:3;">
+<p class="num" style="color:var(--ok);">0</p>
+<h3 style="font-size:32px;">password hashes</h3>
+<p style="font-size:26px;">In the pgAudit log after the DDL and write checks.</p>
+</div>
+</div>
+<p class="lede rise" style="--i:4;">GitHub Actions also upgrades databases from every earlier schema version and checks that nothing is lost.</p>
+<div class="footer"><p>Dependency-Aware Task Manager</p><p class="pageno"></p></div>
+<aside>Speaker: Yusuf. Every pull request runs the checks in GitHub Actions on a fresh PostgreSQL with pgAudit. 45 backend tests, including the entire demo walkthrough, so the demo you are about to see is tested. 21 frontend tests with lint and build. The concurrency test forces two opposite links at once and confirms one survives. And the audit log is checked to contain no password hashes. An upgrade check migrates databases from earlier schema versions.</aside>
+</section>

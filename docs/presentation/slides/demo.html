@@ -1,0 +1,16 @@
+<section id="demo" class="accent">
+<div class="head">
+<p class="eyebrow" style="color:#e6e4ff;">Live demo</p>
+<h1 class="rise" style="--i:0;font-size:96px;">Let’s see it run</h1>
+</div>
+<div style="display:grid;grid-template-columns:1fr 1fr;column-gap:64px;row-gap:28px;flex:1;align-content:start;">
+<p class="rise" style="--i:1;font-size:32px;"><b style="color:#fbfbff;">1 ·</b> Board and filters as aec</p>
+<p class="rise" style="--i:2;font-size:32px;"><b style="color:#fbfbff;">4 ·</b> bob is denied /admin and another project</p>
+<p class="rise" style="--i:3;font-size:32px;"><b style="color:#fbfbff;">2 ·</b> Two users, one rejected cycle</p>
+<p class="rise" style="--i:4;font-size:32px;"><b style="color:#fbfbff;">5 ·</b> Admin runs CREATE VIEW, then the pgAudit log</p>
+<p class="rise" style="--i:5;font-size:32px;"><b style="color:#fbfbff;">3 ·</b> Delay #3 by 10 days, then the reports</p>
+</div>
+<h3 class="rise" style="--i:6;">Thank you · Questions?</h3>
+<div class="footer"><p>Dependency-Aware Task Manager</p><p class="pageno"></p></div>
+<aside>Switch to the browser (two windows, one private) and the terminal. Short demo path, about 5 minutes: 1) aec: board, Ready/Blocked/Overdue filters. 2) Window A aec opens #8; window B bob adds #8 as prerequisite of #4; back in A link #4: rejected with the cycle, click Show in graph. 3) #3 Delay impact, 10 days; then Reports. 4) bob opens /admin (sent home) and /projects/2 (not a member). 5) admin: Views and indexes, CREATE VIEW on Blocked tasks; terminal: docker compose logs db | grep "AUDIT: SESSION" | tail -n 10. Reset first with reset-db --demo. If time is short, do steps 2 and 5 only.</aside>
+</section>

@@ -1,0 +1,25 @@
+<section id="model" class="alt">
+<div class="head">
+<p class="eyebrow">Relational model</p>
+<h2>Seven tables, rules in the schema</h2>
+</div>
+<div class="row" style="flex:1;gap:64px;align-items:flex-start;">
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;width:780px;">
+<div class="card rise" style="--i:0;padding:24px 32px;gap:4px;"><h3 style="font-size:32px;">app_user</h3><p style="font-size:24px;">role: regular or admin</p></div>
+<div class="card rise" style="--i:1;padding:24px 32px;gap:4px;"><h3 style="font-size:32px;">auth_session</h3><p style="font-size:24px;">token digest, never the token</p></div>
+<div class="card rise" style="--i:2;padding:24px 32px;gap:4px;"><h3 style="font-size:32px;">project</h3><p style="font-size:24px;">owner must be a member</p></div>
+<div class="card rise" style="--i:3;padding:24px 32px;gap:4px;"><h3 style="font-size:32px;">project_member</h3><p style="font-size:24px;">(project_id, user_id)</p></div>
+<div class="card rise" style="--i:4;padding:24px 32px;gap:4px;border-color:var(--accent);"><h3 style="font-size:32px;">task</h3><p style="font-size:24px;">status, priority, deadline</p></div>
+<div class="card rise" style="--i:5;padding:24px 32px;gap:4px;border-color:var(--accent);"><h3 style="font-size:32px;">task_dependency</h3><p style="font-size:24px;">task → prerequisite</p></div>
+<div class="card rise" style="--i:6;padding:24px 32px;gap:4px;"><h3 style="font-size:32px;">task_history</h3><p style="font-size:24px;">who changed what, when</p></div>
+</div>
+<div class="points" style="flex:1;">
+<div class="point rise" style="--i:2;"><h3>Assignees are members</h3><p>Composite foreign key to project_member; removing a member unassigns their tasks.</p></div>
+<div class="point rise" style="--i:3;"><h3>Links stay in one project</h3><p>Both ends of a dependency reference task (project_id, task_id).</p></div>
+<div class="point rise" style="--i:4;"><h3>Completion is consistent</h3><p>CHECK ((status = 'done') = (completed_at IS NOT NULL))</p></div>
+<div class="point danger rise" style="--i:5;"><h3>No cycles</h3><p>The task_dependency_no_cycle trigger runs a recursive reachability check before every insert.</p></div>
+</div>
+</div>
+<div class="footer"><p>Dependency-Aware Task Manager</p><p class="pageno"></p></div>
+<aside>Speaker: İshak (shared). Seven tables. The interesting ones are task and task_dependency. The schema enforces the rules even outside the API: assignees must be project members, both ends of a link must be in the same project, a done task must have a completion time, and a trigger rejects any link that would close a cycle. The owner-membership key is deferrable, so a project and its owner can be inserted in one transaction.</aside>
+</section>

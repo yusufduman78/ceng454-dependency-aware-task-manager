@@ -1,0 +1,26 @@
+<section id="problem" class="alt">
+<div class="head">
+<p class="eyebrow">The problem</p>
+<h2>A plain task list can’t tell you what is safe to start</h2>
+</div>
+<div class="grid3" style="flex:1;align-items:stretch;">
+<div class="card rise" style="--i:0;">
+<p class="tag danger">Blocked work</p>
+<h3>What can’t start yet?</h3>
+<p>“Integration testing” waits for three unfinished tasks. The board has to say so before anyone picks it up.</p>
+</div>
+<div class="card rise" style="--i:1;">
+<p class="tag">Circular waits</p>
+<h3>Would this link close a loop?</h3>
+<p>If #8 waits for #4 and #4 waits for #8, neither can ever finish. The database must refuse it.</p>
+</div>
+<div class="card rise" style="--i:2;">
+<p class="tag amber">Delays</p>
+<h3>Which deadlines slip?</h3>
+<p>A 10-day delay on the schema task moves six downstream tasks, and one ends 8 days late.</p>
+</div>
+</div>
+<p class="lede rise" style="--i:3;color:var(--ink);font-weight:600;">We store projects, members, tasks and prerequisite links in PostgreSQL and answer these questions with SQL.</p>
+<div class="footer"><p>Dependency-Aware Task Manager</p><p class="pageno"></p></div>
+<aside>Speaker: Ahmet. Teams plan work as tasks that wait for other tasks. Three questions a normal to-do list can’t answer: which tasks are blocked, whether a new link creates a circular wait, and which deadlines a late task pushes back. Our numbers come from the demo data we will show later.</aside>
+</section>

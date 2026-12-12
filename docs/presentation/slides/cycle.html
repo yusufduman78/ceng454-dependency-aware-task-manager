@@ -1,0 +1,19 @@
+<section id="cycle" class="alt">
+<div class="head">
+<p class="eyebrow">DML · Dependency links</p>
+<h2>Circular links are refused, even in parallel</h2>
+</div>
+<div class="split">
+<div class="fade" style="--i:0;display:flex;flex-direction:column;gap:20px;">
+<img class="shot" src="images/rejected-cycle.png" alt="The dependency graph highlighting a rejected link: #8 cannot depend on #4 because a red path already leads from #8 to #4, with the rejected link drawn as a dashed line" style="width:960px;height:426px;object-fit:contain;">
+<p style="font-size:24px;">Two users edit at the same time; the second link would close #8 → #4 → #8.</p>
+</div>
+<div class="points" style="flex:1;">
+<div class="point rise" style="--i:1;"><h3>1 · Check</h3><p>A recursive query asks: is the task already reachable from its new prerequisite? If so, 409 with the cycle path.</p></div>
+<div class="point rise" style="--i:2;"><h3>2 · Lock</h3><p>Each write first locks the project row with FOR NO KEY UPDATE, so writers take turns.</p></div>
+<div class="point danger rise" style="--i:3;"><h3>3 · Trigger</h3><p>task_dependency_no_cycle repeats the check for any SQL that bypasses the API.</p></div>
+</div>
+</div>
+<div class="footer"><p>Dependency-Aware Task Manager</p><p class="pageno"></p></div>
+<aside>Speaker: İshak. Creating, updating and deleting projects, tasks, memberships and links are plain INSERT, UPDATE and DELETE statements, and every task change writes a history row in the same transaction. The hard case is cycles. A check followed by an insert is not enough: two users could each pass the check and commit opposite links. So every write locks the project row first, and a trigger in the database repeats the check. Our concurrency test starts two opposite writes at once and confirms exactly one link survives. We will show this live.</aside>
+</section>
