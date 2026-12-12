@@ -120,7 +120,7 @@ def test_course_demo_walkthrough(settings, db):
             client.patch(
                 f"/api/admin/users/{admin_id}/role", headers=admin, json={"role": "regular"}
             ).status_code
-            == 409
+            == 400
         )
 
 
