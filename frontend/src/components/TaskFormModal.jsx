@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { api } from '../api.js'
 import { PRIORITIES } from '../lib/format.js'
+import { useConfirm } from './feedback.jsx'
 import { ErrorAlert, Modal } from './ui.jsx'
 
 export default function TaskFormModal({ project, tasks, onClose, onSaved }) {
@@ -11,6 +12,14 @@ export default function TaskFormModal({ project, tasks, onClose, onSaved }) {
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(false)
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value })
+  const confirm = useConfirm()
+  const dirty = form.title.trim() || form.description.trim() || prereqs.length > 0
+
+  // Escape, the close button, or a click outside would otherwise drop what was typed.
+  async function closeSafely() {
+    if (dirty && !(await confirm({ title: 'Discard this task?', body: 'The new task has not been created yet.', confirmLabel: 'Discard', danger: true }))) return
+    onClose()
+  }
 
   async function submit(e) {
     e.preventDefault()
@@ -34,7 +43,7 @@ export default function TaskFormModal({ project, tasks, onClose, onSaved }) {
   const toggle = (id) => setPrereqs((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]))
 
   return (
-    <Modal title="New task" onClose={onClose} size="modal-lg">
+    <Modal title="New task" onClose={closeSafely} size="modal-lg">
       <form onSubmit={submit}>
         <ErrorAlert error={error} />
         <div className="row g-3">
