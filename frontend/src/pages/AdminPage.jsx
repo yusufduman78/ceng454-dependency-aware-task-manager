@@ -3,9 +3,9 @@ import { NavLink, Route, Routes } from 'react-router-dom'
 import { api } from '../api.js'
 import { useAuth } from '../auth.jsx'
 import { useConfirm, useToast } from '../components/feedback.jsx'
-import { Avatar, ErrorAlert, Modal, Spinner } from '../components/ui.jsx'
+import { Avatar, ErrorAlert, Modal, Spinner, useTitle } from '../components/ui.jsx'
 import { StatCard } from '../components/StatCard.jsx'
-import { describeHistory, formatDate, formatDateTime } from '../lib/format.js'
+import { describeHistory, formatDate, formatDateTime, plural } from '../lib/format.js'
 
 function Overview() {
   const [data, setData] = useState(null)
@@ -18,10 +18,10 @@ function Overview() {
   const t = data.totals
   return (
     <div className="row g-3">
-      <div className="col-6 col-xl-3"><StatCard label="Users" value={t.users} icon="bi-people" hint={`${t.admins} administrator(s)`} /></div>
+      <div className="col-6 col-xl-3"><StatCard label="Users" value={t.users} icon="bi-people" hint={plural(t.admins, 'administrator')} /></div>
       <div className="col-6 col-xl-3"><StatCard label="Projects" value={t.projects} icon="bi-folder2" tone="info" /></div>
       <div className="col-6 col-xl-3"><StatCard label="Tasks" value={t.tasks} icon="bi-list-task" tone="success" hint={`${t.done_tasks} done · ${t.dependencies} dependency links`} /></div>
-      <div className="col-6 col-xl-3"><StatCard label="Overdue / blocked" value={`${t.overdue_tasks} / ${t.blocked_tasks}`} icon="bi-exclamation-octagon" tone="danger" /></div>
+      <div className="col-6 col-xl-3"><StatCard label="Overdue" value={t.overdue_tasks} icon="bi-exclamation-octagon" tone="danger" hint={`${t.blocked_tasks} blocked`} /></div>
       <div className="col-12 col-xl-7">
         <div className="card border-0 shadow-sm h-100">
           <div className="card-header bg-transparent fw-semibold"><i className="bi bi-folder2 me-2" />All projects</div>
@@ -233,6 +233,7 @@ function Ddl() {
 
 export default function AdminPage() {
   const tabs = [['', 'bi-speedometer2', 'Overview'], ['users', 'bi-person-gear', 'Users & roles'], ['ddl', 'bi-database-gear', 'Views & indexes']]
+  useTitle('Administration')
   return (
     <>
       <h1 className="h3 mb-1">Administration</h1>

@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
-import { NavLink, Route, Routes, useParams, useSearchParams } from 'react-router-dom'
+import { NavLink, Route, Routes, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { api } from '../api.js'
-import { ErrorAlert, Spinner } from '../components/ui.jsx'
+import { ErrorAlert, Spinner, useHotkey, useTitle } from '../components/ui.jsx'
 import BoardView from '../components/BoardView.jsx'
 
 const GraphView = lazy(() => import('../components/GraphView.jsx'))
@@ -28,6 +28,14 @@ function ProjectWorkspace({ projectId }) {
   const openTaskTab = searchParams.get('tab')
 
   const reload = useCallback(() => setVersion((v) => v + 1), [])
+  useTitle(project?.name)
+  useHotkey('n', () => project && setCreating(true))
+  const { pathname } = useLocation()
+
+  // Keep the current tab in view when the tab bar scrolls sideways on a phone.
+  useEffect(() => {
+    document.querySelector('.project-tabs .nav-link.active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [pathname, project])
 
   useEffect(() => {
     let alive = true
@@ -83,7 +91,7 @@ function ProjectWorkspace({ projectId }) {
           <h1 className="h3 mb-1">{project.name}</h1>
           {project.description && <div className="text-body-secondary small">{project.description}</div>}
         </div>
-        <button className="btn btn-primary" onClick={() => setCreating(true)}>
+        <button className="btn btn-primary" onClick={() => setCreating(true)} title="New task (N)" aria-keyshortcuts="n">
           <i className="bi bi-plus-lg me-1" /> New task
         </button>
       </div>

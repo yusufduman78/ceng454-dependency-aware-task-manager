@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api } from '../api.js'
-import { formatDate } from '../lib/format.js'
+import { formatDate, plural } from '../lib/format.js'
 import { useConfirm, useToast } from './feedback.jsx'
 import { Avatar, ErrorAlert } from './ui.jsx'
 
@@ -86,7 +86,7 @@ export default function SettingsView({ project, reload }) {
   async function removeMember(m) {
     const ok = await confirm({
       title: 'Remove member',
-      body: <>Remove <strong>{m.full_name}</strong> from the project? Their {m.open_task_count} open task(s) become unassigned.</>,
+      body: <>Remove <strong>{m.full_name}</strong> from the project? {m.open_task_count === 0 ? 'They have no open tasks.' : <>Their {plural(m.open_task_count, 'open task')} become{m.open_task_count === 1 ? 's' : ''} unassigned.</>}</>,
       confirmLabel: 'Remove',
       danger: true,
     })
@@ -119,7 +119,7 @@ export default function SettingsView({ project, reload }) {
                 <Avatar name={m.full_name} size={34} />
                 <div className="flex-grow-1">
                   <div className="fw-semibold">{m.full_name} {m.is_owner && <span className="badge text-bg-primary ms-1">Owner</span>}</div>
-                  <div className="small text-body-secondary">@{m.username} · joined {formatDate(m.joined_at)} · {m.open_task_count} open task(s)</div>
+                  <div className="small text-body-secondary">@{m.username} · joined {formatDate(m.joined_at)} · {plural(m.open_task_count, 'open task')}</div>
                 </div>
                 {owner && !m.is_owner && (
                   <button className="btn btn-sm btn-outline-danger" onClick={() => removeMember(m)}>

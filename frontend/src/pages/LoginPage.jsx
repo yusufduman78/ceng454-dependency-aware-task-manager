@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useAuth } from '../auth.jsx'
-import { ErrorAlert } from '../components/ui.jsx'
+import { ErrorAlert, useTitle } from '../components/ui.jsx'
 
 const DEMO_PASSWORD = '1234'
 // Demo data is opt-in, so production builds list the accounts only when asked to.
@@ -14,6 +14,7 @@ const DEMO_USERS = [
 ]
 
 export default function LoginPage() {
+  useTitle('Sign in')
   const { login, register } = useAuth()
   const [mode, setMode] = useState('login')
   const [form, setForm] = useState({ username: '', password: '', full_name: '' })

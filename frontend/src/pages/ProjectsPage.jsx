@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../api.js'
 import { useAuth } from '../auth.jsx'
-import { DeadlineText, EmptyState, ErrorAlert, Modal, PriorityBadge, Spinner, StatusBadge } from '../components/ui.jsx'
+import { useConfirm } from '../components/feedback.jsx'
+import { DeadlineText, EmptyState, ErrorAlert, Modal, PriorityBadge, Spinner, StatusBadge, useTitle } from '../components/ui.jsx'
 import { formatDate, plural } from '../lib/format.js'
 
 function NewProjectModal({ onClose }) {
@@ -10,6 +11,13 @@ function NewProjectModal({ onClose }) {
   const [form, setForm] = useState({ name: '', description: '' })
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(false)
+  const confirm = useConfirm()
+
+  async function closeSafely() {
+    const dirty = form.name.trim() || form.description.trim()
+    if (dirty && !(await confirm({ title: 'Discard this project?', body: 'The new project has not been created yet.', confirmLabel: 'Discard', danger: true }))) return
+    onClose()
+  }
 
   async function submit(e) {
     e.preventDefault()
@@ -24,7 +32,7 @@ function NewProjectModal({ onClose }) {
   }
 
   return (
-    <Modal title="New project" onClose={onClose}>
+    <Modal title="New project" onClose={closeSafely}>
       <form onSubmit={submit}>
         <ErrorAlert error={error} />
         <div className="mb-3">
@@ -81,10 +89,10 @@ function MyTasks() {
                   </span>
                   <PriorityBadge priority={t.priority} />
                 </div>
-                <div className="d-flex flex-wrap gap-3 small mt-1">
-                  <span className="text-body-secondary"><i className="bi bi-folder2 me-1" />{t.project_name}</span>
+                <div className="d-flex flex-wrap align-items-center column-gap-3 row-gap-1 small mt-1">
                   <StatusBadge status={t.status} />
                   <DeadlineText deadline={t.deadline} status={t.status} />
+                  <span className="text-body-secondary text-truncate"><i className="bi bi-folder2 me-1" />{t.project_name}</span>
                 </div>
               </Link>
             </li>
@@ -100,6 +108,7 @@ export default function ProjectsPage() {
   const [projects, setProjects] = useState(null)
   const [error, setError] = useState(null)
   const [creating, setCreating] = useState(false)
+  useTitle('Home')
 
   useEffect(() => {
     api.projects().then(setProjects).catch(setError)
@@ -137,7 +146,9 @@ export default function ProjectsPage() {
                     <div className="card-body">
                       <div className="d-flex justify-content-between align-items-start gap-2 mb-2">
                         <h3 className="h5 mb-0">{p.name}</h3>
-                        {p.owner_id === user.user_id && <span className="badge text-bg-light border">Owner</span>}
+                        {p.owner_id === user.user_id
+                          ? <span className="badge text-bg-primary-subtle text-primary-emphasis border border-primary-subtle">Owner</span>
+                          : <span className="badge text-bg-light border text-body-secondary">Member</span>}
                       </div>
                       <p className="text-body-secondary small project-desc">{p.description || 'No description'}</p>
                       <div className="d-flex justify-content-between small mb-1">

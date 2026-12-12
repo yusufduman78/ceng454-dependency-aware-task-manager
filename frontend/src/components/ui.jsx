@@ -170,3 +170,30 @@ export function EmptyState({ icon = 'bi-inbox', title, children }) {
     </div>
   )
 }
+
+// Sets the browser tab title for the current page.
+export function useTitle(title) {
+  useEffect(() => {
+    document.title = title ? `${title} · Task Manager` : 'Task Manager'
+  }, [title])
+}
+
+// Runs `handler` when `key` is pressed outside form fields and open dialogs.
+export function useHotkey(key, handler) {
+  const ref = useRef(handler)
+  useEffect(() => {
+    ref.current = handler
+  })
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key !== key || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return
+      const t = e.target
+      if (t instanceof HTMLElement && (t.isContentEditable || t.closest('input, textarea, select'))) return
+      if (document.body.classList.contains('modal-open')) return
+      e.preventDefault()
+      ref.current(e)
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [key])
+}
