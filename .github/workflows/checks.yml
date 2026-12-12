@@ -57,7 +57,12 @@ jobs:
         run: |
           docker compose logs db > db.log
           grep -Eq 'AUDIT: SESSION,[0-9]+,[0-9]+,DDL,CREATE TABLE,' db.log
+          grep -Eq 'AUDIT: SESSION,[0-9]+,[0-9]+,DDL,CREATE VIEW,VIEW,public.report_blocked_tasks,' db.log
+          grep -Eq 'AUDIT: SESSION,[0-9]+,[0-9]+,DDL,DROP VIEW,VIEW,public.report_blocked_tasks,' db.log
+          grep -Eq 'AUDIT: SESSION,[0-9]+,[0-9]+,DDL,CREATE INDEX,INDEX,public.idx_task_deadline_open,' db.log
+          grep -Eq 'AUDIT: SESSION,[0-9]+,[0-9]+,DDL,DROP INDEX,INDEX,public.idx_task_deadline_open,' db.log
           grep -Eq 'AUDIT: SESSION,[0-9]+,[0-9]+,WRITE,INSERT,TABLE,public.task_dependency,' db.log
+          ! grep -q 'pbkdf2_sha256' db.log
 
       - name: Check the database upgrade path
         run: bash database/checks/upgrade.sh
