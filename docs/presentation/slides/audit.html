@@ -1,0 +1,32 @@
+<section id="audit" class="alt">
+<div class="head">
+<p class="eyebrow">Auditing</p>
+<h2>Two audit trails: the application and the database</h2>
+</div>
+<div class="row" style="flex:1;align-items:stretch;">
+<div class="card rise" style="--i:0;">
+<p class="tag">Application · task_history</p>
+<h3>Who changed which task, and how</h3>
+<table class="tbl" style="font-size:26px;">
+<tr><th style="width:22%;">Actor</th><th>Change</th><th style="width:16%;">Task</th></tr>
+<tr><td>aec</td><td>status: to do → in progress</td><td>#6</td></tr>
+<tr><td>bob</td><td>prerequisite #8 added</td><td>#4</td></tr>
+<tr><td>aec</td><td>prerequisite #3 → #2</td><td>#8</td></tr>
+</table>
+<p style="font-size:24px;">Written in the same transaction as the change; shown in the task dialog and the activity feed.</p>
+</div>
+<div class="card rise" style="--i:1;border-color:var(--amber);">
+<p class="tag amber">Database · pgAudit</p>
+<h3>Every write and DDL statement</h3>
+<div class="code" style="padding:28px 32px;">
+<p class="cm" style="font-size:24px;">AUDIT: SESSION, … (abridged)</p>
+<p style="font-size:24px;"><span class="hl">DDL</span>,CREATE VIEW,public.report_blocked_tasks</p>
+<p style="font-size:24px;"><span class="hl">DDL</span>,DROP INDEX,idx_task_deadline_open</p>
+<p style="font-size:24px;"><span class="kw">WRITE</span>,INSERT,public.task_dependency</p>
+</div>
+<p style="font-size:24px;">pgaudit.log = ddl, write, role. Parameter logging is off, so no password hashes or tokens reach the log.</p>
+</div>
+</div>
+<div class="footer"><p>Dependency-Aware Task Manager</p><p class="pageno"></p></div>
+<aside>Speaker: Yusuf. Changes are recorded at two levels. The application writes a task_history row in the same transaction as each change, which the task dialog and activity feed read. Underneath, pgAudit logs data writes, role changes and DDL in the PostgreSQL log. Parameter logging is off, so bound values like password hashes and session tokens never appear. In the demo we will grep this log for the statements we just ran.</aside>
+</section>

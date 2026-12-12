@@ -1,0 +1,16 @@
+<section id="ddl">
+<div class="head">
+<p class="eyebrow">DDL · Administration</p>
+<h2>Administrators create and drop views and indexes</h2>
+</div>
+<div class="split">
+<div class="points" style="width:620px;">
+<div class="point rise" style="--i:0;"><h3>A fixed catalog</h3><p>Four reporting views and four indexes, written by hand. A request names one entry; no request text reaches the SQL.</p></div>
+<div class="point rise" style="--i:1;"><h3>Checked inside the transaction</h3><p>The admin role is rechecked before each statement, and an advisory lock runs DDL one at a time.</p></div>
+<div class="point amber rise" style="--i:2;"><h3>Audited</h3><p>Every CREATE VIEW, DROP VIEW, CREATE INDEX and DROP INDEX lands in the pgAudit log.</p></div>
+</div>
+<img class="shot fade" style="--i:1;width:980px;height:442px;object-fit:contain;" src="images/admin-ddl.png" alt="The Views and indexes admin page: reporting views such as report_project_progress and report_blocked_tasks, each with a CREATE VIEW button, and indexes with CREATE INDEX buttons">
+</div>
+<div class="footer"><p>Dependency-Aware Task Manager</p><p class="pageno"></p></div>
+<aside>Speaker: Yusuf. The schema itself is handwritten DDL, applied in one transaction when the database is empty. On top of that, administrators can create or drop predefined reporting views and indexes from the interface. The statements come from a fixed catalog, so a request only picks an entry by name and never injects SQL. The role is rechecked inside the transaction, and each statement is recorded by pgAudit.</aside>
+</section>

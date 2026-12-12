@@ -1,0 +1,23 @@
+<section id="insights">
+<div class="head">
+<p class="eyebrow">Reports</p>
+<h2>Delay impact and the critical path</h2>
+</div>
+<img class="shot fade" style="--i:0;width:1600px;height:356px;object-fit:contain;align-self:center;" src="images/critical-path.png" alt="The dependency graph with the critical path highlighted in orange: #3 Write PostgreSQL schema, #4 Implement REST API, #7 Progress and workload reports, #9 Integration testing and #10 Write course report, 19 days in sequence">
+<div class="grid3">
+<div class="card rise" style="--i:1;padding:32px 40px;gap:8px;">
+<p class="num" style="color:var(--amber);">19 days</p>
+<p>Longest chain of unfinished work: #3 → #4 → #7 → #9 → #10.</p>
+</div>
+<div class="card rise" style="--i:2;padding:32px 40px;gap:8px;">
+<p class="num">6 tasks</p>
+<p>Move when #3 slips 10 days; #5 then ends 8 days past its deadline.</p>
+</div>
+<div class="card rise" style="--i:3;padding:32px 40px;gap:8px;">
+<p class="num" style="color:var(--ok);">20%</p>
+<p>Done: 2 of 10 tasks, with 29 days of estimated work left.</p>
+</div>
+</div>
+<div class="footer"><p>Dependency-Aware Task Manager</p><p class="pageno"></p></div>
+<aside>Speaker: Yusuf. Delay impact collects the downstream subgraph with a recursive query and recomputes each task’s finish in topological order, once without the delay and once with it. In the demo data, delaying the schema task by 10 days moves six tasks and pushes #5 eight days past its deadline. The critical path is the longest chain of unfinished work, 19 days here, and the graph highlights it. The reports page also shows progress, workload, blocked and overdue tasks.</aside>
+</section>

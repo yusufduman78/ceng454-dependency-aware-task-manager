@@ -1,0 +1,22 @@
+<section id="access">
+<div class="head">
+<p class="eyebrow">Access control</p>
+<h2>Two roles, checked by FastAPI on every request</h2>
+</div>
+<div class="rise" style="--i:0;">
+<table class="tbl" style="font-size:28px;">
+<tr><th style="width:52%;">Action</th><th style="width:24%;">regular user</th><th style="width:24%;">admin</th></tr>
+<tr><td>Create a project</td><td class="yes">Allowed</td><td class="yes">Allowed</td></tr>
+<tr><td>Tasks, assignments, dependencies, reports</td><td>Projects they belong to</td><td>Projects they belong to</td></tr>
+<tr><td>Project settings, members, deletion</td><td>Projects they own</td><td>Projects they own</td></tr>
+<tr><td>Manage roles, system-wide reports</td><td class="no">Denied</td><td class="yes">Allowed</td></tr>
+<tr><td>Create or drop reporting views and indexes</td><td class="no">Denied</td><td class="yes">Allowed</td></tr>
+</table>
+</div>
+<div class="row rise" style="--i:1;gap:24px;">
+<p style="background:var(--danger-soft);color:#7d1a22;border-radius:999px;padding:14px 32px;font-size:26px;font-weight:600;">Admins get no implicit access to projects</p>
+<p style="background:var(--accent-soft);color:#2e2a8f;border-radius:999px;padding:14px 32px;font-size:26px;font-weight:600;">Sessions store a SHA-256 digest of the token</p>
+</div>
+<div class="footer"><p>Dependency-Aware Task Manager</p><p class="pageno"></p></div>
+<aside>Speaker: Ahmet. This table came from the course feedback on our proposal. Every protected endpoint checks the user’s role and, where needed, project membership or ownership. Note the last two rows: only administrators manage roles and run the DDL. And administrators are not superusers of projects: an admin who is not a member is denied, just like anyone else. The API also refuses to demote the last administrator.</aside>
+</section>

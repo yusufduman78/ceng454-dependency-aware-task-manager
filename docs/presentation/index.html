@@ -1,0 +1,406 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Dependency-Aware Task Manager — CENG454 presentation</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400..700&family=Inter:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="deck.css">
+<style>
+* { margin: 0; }
+body { background: #2b2a45; font: 32px/1.2 'Inter', sans-serif; counter-reset: page -1; }
+.slide { width: 1920px; margin: 48px auto 0; }
+.slide > section { width: 1920px; height: 1080px; box-sizing: border-box; overflow: hidden; position: relative; }
+.slide > section > aside { display: none; }
+.notes { background: #f7f7fb; color: #15133a; font-size: 26px; line-height: 1.45; padding: 24px 40px; border-top: 4px solid #4f46e5; }
+table { width: 100%; border-collapse: separate; border-spacing: 0; border: solid #0003; border-width: 2px 0 0 2px; }
+th, td { padding: .35em .6em; text-align: left; border: solid #0003; border-width: 0 2px 2px 0; }
+.rise, .fade { animation: none !important; }
+@page { size: 1920px 1080px; margin: 0; }
+@media print {
+  body { background: none; zoom: 1 !important; }
+  .slide { margin: 0; break-after: page; }
+  .notes { display: none; }
+}
+</style>
+<script>
+function fit() { document.body.style.zoom = Math.min(1, (innerWidth - 32) / 1920); }
+addEventListener('resize', fit); addEventListener('DOMContentLoaded', fit);
+</script>
+</head>
+<body>
+<div class="slide">
+<section id="cover" class="night" data-transition="fade" style="justify-content:center;">
+<svg class="cover-art fade" style="--i:3" width="720" height="640" viewBox="0 0 720 640" aria-label="A small dependency graph: five tasks linked left to right, with one dashed red link pointing backwards">
+<path d="M150 120 C 230 120, 230 120, 300 120" stroke="#6c66f0" stroke-width="5" fill="none"/>
+<path d="M150 120 C 230 120, 220 320, 300 320" stroke="#6c66f0" stroke-width="5" fill="none"/>
+<path d="M420 120 C 500 120, 480 220, 560 220" stroke="#6c66f0" stroke-width="5" fill="none"/>
+<path d="M420 320 C 500 320, 480 220, 560 220" stroke="#6c66f0" stroke-width="5" fill="none"/>
+<path d="M420 320 C 500 320, 480 500, 560 500" stroke="#f0a640" stroke-width="5" fill="none"/>
+<path d="M620 540 C 600 640, 260 640, 240 540 L 240 420" stroke="#ff6b78" stroke-width="5" stroke-dasharray="14 12" fill="none"/>
+<rect x="30" y="80" width="120" height="80" rx="18" fill="#2a2766" stroke="#6c66f0" stroke-width="4"/>
+<rect x="300" y="80" width="120" height="80" rx="18" fill="#2a2766" stroke="#6c66f0" stroke-width="4"/>
+<rect x="300" y="280" width="120" height="80" rx="18" fill="#2a2766" stroke="#6c66f0" stroke-width="4"/>
+<rect x="560" y="180" width="120" height="80" rx="18" fill="#2a2766" stroke="#6c66f0" stroke-width="4"/>
+<rect x="560" y="460" width="120" height="80" rx="18" fill="#3a2a1c" stroke="#f0a640" stroke-width="4"/>
+<rect x="180" y="360" width="120" height="60" rx="16" fill="#3a1d2a" stroke="#ff6b78" stroke-width="4"/>
+</svg>
+<div class="cover-title">
+<p class="eyebrow rise" style="--i:0">CENG454 Database Applications · Fall 2026–2027</p>
+<h1 class="rise" style="--i:1">Dependency-Aware Task Manager</h1>
+<p class="rise" style="--i:2;font-size:36px;">Projects, prerequisites and handwritten SQL on PostgreSQL</p>
+<div class="cover-meta rise" style="--i:3">
+<p style="color:#fbfbff;font-weight:600;">Ahmet Emir Coşkun · İshak Bedir Yorgancı · Yusuf Duman</p>
+<p>Instructor: Asst. Prof. Dr. Sedef Demirci · 17 December 2026</p>
+</div>
+</div>
+<aside>Speaker: Yusuf. Introduce the team and the project in one breath: a web app where teams plan tasks that wait for other tasks, built on PostgreSQL with every query written by hand. Plan: about seven minutes of slides, then a live demo.</aside>
+</section>
+<div class="notes">Speaker: Yusuf. Introduce the team and the project in one breath: a web app where teams plan tasks that wait for other tasks, built on PostgreSQL with every query written by hand. Plan: about seven minutes of slides, then a live demo.</div>
+</div>
+<div class="slide">
+<section id="problem" class="alt">
+<div class="head">
+<p class="eyebrow">The problem</p>
+<h2>A plain task list can’t tell you what is safe to start</h2>
+</div>
+<div class="grid3" style="flex:1;align-items:stretch;">
+<div class="card rise" style="--i:0;">
+<p class="tag danger">Blocked work</p>
+<h3>What can’t start yet?</h3>
+<p>“Integration testing” waits for three unfinished tasks. The board has to say so before anyone picks it up.</p>
+</div>
+<div class="card rise" style="--i:1;">
+<p class="tag">Circular waits</p>
+<h3>Would this link close a loop?</h3>
+<p>If #8 waits for #4 and #4 waits for #8, neither can ever finish. The database must refuse it.</p>
+</div>
+<div class="card rise" style="--i:2;">
+<p class="tag amber">Delays</p>
+<h3>Which deadlines slip?</h3>
+<p>A 10-day delay on the schema task moves six downstream tasks, and one ends 8 days late.</p>
+</div>
+</div>
+<p class="lede rise" style="--i:3;color:var(--ink);font-weight:600;">We store projects, members, tasks and prerequisite links in PostgreSQL and answer these questions with SQL.</p>
+<div class="footer"><p>Dependency-Aware Task Manager</p><p class="pageno"></p></div>
+<aside>Speaker: Ahmet. Teams plan work as tasks that wait for other tasks. Three questions a normal to-do list can’t answer: which tasks are blocked, whether a new link creates a circular wait, and which deadlines a late task pushes back. Our numbers come from the demo data we will show later.</aside>
+</section>
+<div class="notes">Speaker: Ahmet. Teams plan work as tasks that wait for other tasks. Three questions a normal to-do list can’t answer: which tasks are blocked, whether a new link creates a circular wait, and which deadlines a late task pushes back. Our numbers come from the demo data we will show later.</div>
+</div>
+<div class="slide">
+<section id="architecture">
+<div class="head">
+<p class="eyebrow">Architecture</p>
+<h2>Three layers, with the rules in the database</h2>
+</div>
+<div class="row" style="align-items:stretch;flex:1;gap:0;">
+<div class="card rise" style="--i:0;">
+<p class="tag">Interface</p>
+<h3>React + Bootstrap</h3>
+<p>Board, task dialog, dependency graph, reports and administration screens.</p>
+</div>
+<x-connector head="end" style="width:72px;color:#9a97c8;border-width:4px;align-self:center;height:4px;"></x-connector>
+<div class="card rise" style="--i:1;">
+<p class="tag">API</p>
+<h3>FastAPI + psycopg 3</h3>
+<p>Sessions, role and project checks, one transaction per request, handwritten SQL.</p>
+</div>
+<x-connector head="end" style="width:72px;color:#9a97c8;border-width:4px;align-self:center;height:4px;"></x-connector>
+<div class="card rise" style="--i:2;border-color:var(--accent);">
+<p class="tag">Database</p>
+<h3>PostgreSQL 16 + pgAudit</h3>
+<p>Keys, checks, the cycle trigger, reporting views and indexes, and the audit log.</p>
+</div>
+</div>
+<div class="row rise" style="--i:3;gap:24px;">
+<p style="background:var(--accent-soft);color:#2e2a8f;border-radius:999px;padding:14px 32px;font-size:26px;font-weight:600;">No ORM or query builder</p>
+<p style="background:var(--accent-soft);color:#2e2a8f;border-radius:999px;padding:14px 32px;font-size:26px;font-weight:600;">Every value is a bound parameter</p>
+<p style="background:var(--accent-soft);color:#2e2a8f;border-radius:999px;padding:14px 32px;font-size:26px;font-weight:600;">Runs in Docker</p>
+</div>
+<div class="footer"><p>Dependency-Aware Task Manager</p><p class="pageno"></p></div>
+<aside>Speaker: Yusuf (shared). The browser talks to a FastAPI backend, which talks to PostgreSQL through psycopg. As the course requires, there is no ORM and no query builder: every statement is written by hand and every value is passed as a parameter. Important rules live in the database itself, so they hold even for writes that bypass the API.</aside>
+</section>
+<div class="notes">Speaker: Yusuf (shared). The browser talks to a FastAPI backend, which talks to PostgreSQL through psycopg. As the course requires, there is no ORM and no query builder: every statement is written by hand and every value is passed as a parameter. Important rules live in the database itself, so they hold even for writes that bypass the API.</div>
+</div>
+<div class="slide">
+<section id="model" class="alt">
+<div class="head">
+<p class="eyebrow">Relational model</p>
+<h2>Seven tables, rules in the schema</h2>
+</div>
+<div class="row" style="flex:1;gap:64px;align-items:flex-start;">
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;width:780px;">
+<div class="card rise" style="--i:0;padding:24px 32px;gap:4px;"><h3 style="font-size:32px;">app_user</h3><p style="font-size:24px;">role: regular or admin</p></div>
+<div class="card rise" style="--i:1;padding:24px 32px;gap:4px;"><h3 style="font-size:32px;">auth_session</h3><p style="font-size:24px;">token digest, never the token</p></div>
+<div class="card rise" style="--i:2;padding:24px 32px;gap:4px;"><h3 style="font-size:32px;">project</h3><p style="font-size:24px;">owner must be a member</p></div>
+<div class="card rise" style="--i:3;padding:24px 32px;gap:4px;"><h3 style="font-size:32px;">project_member</h3><p style="font-size:24px;">(project_id, user_id)</p></div>
+<div class="card rise" style="--i:4;padding:24px 32px;gap:4px;border-color:var(--accent);"><h3 style="font-size:32px;">task</h3><p style="font-size:24px;">status, priority, deadline</p></div>
+<div class="card rise" style="--i:5;padding:24px 32px;gap:4px;border-color:var(--accent);"><h3 style="font-size:32px;">task_dependency</h3><p style="font-size:24px;">task → prerequisite</p></div>
+<div class="card rise" style="--i:6;padding:24px 32px;gap:4px;"><h3 style="font-size:32px;">task_history</h3><p style="font-size:24px;">who changed what, when</p></div>
+</div>
+<div class="points" style="flex:1;">
+<div class="point rise" style="--i:2;"><h3>Assignees are members</h3><p>Composite foreign key to project_member; removing a member unassigns their tasks.</p></div>
+<div class="point rise" style="--i:3;"><h3>Links stay in one project</h3><p>Both ends of a dependency reference task (project_id, task_id).</p></div>
+<div class="point rise" style="--i:4;"><h3>Completion is consistent</h3><p>CHECK ((status = 'done') = (completed_at IS NOT NULL))</p></div>
+<div class="point danger rise" style="--i:5;"><h3>No cycles</h3><p>The task_dependency_no_cycle trigger runs a recursive reachability check before every insert.</p></div>
+</div>
+</div>
+<div class="footer"><p>Dependency-Aware Task Manager</p><p class="pageno"></p></div>
+<aside>Speaker: İshak (shared). Seven tables. The interesting ones are task and task_dependency. The schema enforces the rules even outside the API: assignees must be project members, both ends of a link must be in the same project, a done task must have a completion time, and a trigger rejects any link that would close a cycle. The owner-membership key is deferrable, so a project and its owner can be inserted in one transaction.</aside>
+</section>
+<div class="notes">Speaker: İshak (shared). Seven tables. The interesting ones are task and task_dependency. The schema enforces the rules even outside the API: assignees must be project members, both ends of a link must be in the same project, a done task must have a completion time, and a trigger rejects any link that would close a cycle. The owner-membership key is deferrable, so a project and its owner can be inserted in one transaction.</div>
+</div>
+<div class="slide">
+<section id="dql">
+<div class="head">
+<p class="eyebrow">DQL · Queries</p>
+<h2>Recursive queries follow the prerequisite chain</h2>
+</div>
+<div class="split">
+<div class="code rise" style="--i:0;width:980px;box-sizing:border-box;">
+<p class="cm">-- Everything #10 waits for, directly or not</p>
+<p><span class="kw">WITH RECURSIVE</span> chain (task_id, depth) <span class="kw">AS</span> (</p>
+<p>&#160;&#160;&#160;&#160;<span class="kw">SELECT</span> depends_on_task_id, 1</p>
+<p>&#160;&#160;&#160;&#160;<span class="kw">FROM</span> task_dependency <span class="kw">WHERE</span> task_id = 10</p>
+<p>&#160;&#160;<span class="hl">UNION</span></p>
+<p>&#160;&#160;&#160;&#160;<span class="kw">SELECT</span> d.depends_on_task_id, c.depth + 1</p>
+<p>&#160;&#160;&#160;&#160;<span class="kw">FROM</span> task_dependency d</p>
+<p>&#160;&#160;&#160;&#160;<span class="kw">JOIN</span> chain c <span class="kw">ON</span> d.task_id = c.task_id</p>
+<p>)</p>
+<p><span class="kw">SELECT</span> t.task_id, t.title, min(c.depth) <span class="kw">AS</span> depth</p>
+<p><span class="kw">FROM</span> chain c <span class="kw">JOIN</span> task t <span class="kw">USING</span> (task_id)</p>
+<p><span class="kw">GROUP BY</span> t.task_id, t.title <span class="kw">ORDER BY</span> depth;</p>
+</div>
+<div class="points" style="flex:1;">
+<div class="point rise" style="--i:1;"><h3>Joins and EXISTS</h3><p>The board’s blocked flag is an EXISTS subquery over unfinished prerequisites.</p></div>
+<div class="point rise" style="--i:2;"><h3>Recursive CTEs</h3><p>Upstream and downstream chains; UNION visits a shared prerequisite once.</p></div>
+<div class="point rise" style="--i:3;"><h3>Reports</h3><p>count(*) FILTER (WHERE …) for progress and workload; dates against current_date.</p></div>
+<div class="point rise" style="--i:4;"><h3>Search</h3><p>ILIKE with escaped % and _ wildcards.</p></div>
+</div>
+</div>
+<div class="footer"><p>Dependency-Aware Task Manager</p><p class="pageno"></p></div>
+<aside>Speaker: İshak. All reads are handwritten SELECT statements. The key one is the recursive CTE: starting from a task, it follows prerequisite links until there are none left, which gives the full chain the task waits for. UNION, not UNION ALL, keeps a shared prerequisite from being visited twice. The board uses joins and an EXISTS subquery to mark blocked tasks, reports use FILTER aggregates, and search uses ILIKE with the wildcards escaped.</aside>
+</section>
+<div class="notes">Speaker: İshak. All reads are handwritten SELECT statements. The key one is the recursive CTE: starting from a task, it follows prerequisite links until there are none left, which gives the full chain the task waits for. UNION, not UNION ALL, keeps a shared prerequisite from being visited twice. The board uses joins and an EXISTS subquery to mark blocked tasks, reports use FILTER aggregates, and search uses ILIKE with the wildcards escaped.</div>
+</div>
+<div class="slide">
+<section id="cycle" class="alt">
+<div class="head">
+<p class="eyebrow">DML · Dependency links</p>
+<h2>Circular links are refused, even in parallel</h2>
+</div>
+<div class="split">
+<div class="fade" style="--i:0;display:flex;flex-direction:column;gap:20px;">
+<img class="shot" src="images/rejected-cycle.png" alt="The dependency graph highlighting a rejected link: #8 cannot depend on #4 because a red path already leads from #8 to #4, with the rejected link drawn as a dashed line" style="width:960px;height:426px;object-fit:contain;">
+<p style="font-size:24px;">Two users edit at the same time; the second link would close #8 → #4 → #8.</p>
+</div>
+<div class="points" style="flex:1;">
+<div class="point rise" style="--i:1;"><h3>1 · Check</h3><p>A recursive query asks: is the task already reachable from its new prerequisite? If so, 409 with the cycle path.</p></div>
+<div class="point rise" style="--i:2;"><h3>2 · Lock</h3><p>Each write first locks the project row with FOR NO KEY UPDATE, so writers take turns.</p></div>
+<div class="point danger rise" style="--i:3;"><h3>3 · Trigger</h3><p>task_dependency_no_cycle repeats the check for any SQL that bypasses the API.</p></div>
+</div>
+</div>
+<div class="footer"><p>Dependency-Aware Task Manager</p><p class="pageno"></p></div>
+<aside>Speaker: İshak. Creating, updating and deleting projects, tasks, memberships and links are plain INSERT, UPDATE and DELETE statements, and every task change writes a history row in the same transaction. The hard case is cycles. A check followed by an insert is not enough: two users could each pass the check and commit opposite links. So every write locks the project row first, and a trigger in the database repeats the check. Our concurrency test starts two opposite writes at once and confirms exactly one link survives. We will show this live.</aside>
+</section>
+<div class="notes">Speaker: İshak. Creating, updating and deleting projects, tasks, memberships and links are plain INSERT, UPDATE and DELETE statements, and every task change writes a history row in the same transaction. The hard case is cycles. A check followed by an insert is not enough: two users could each pass the check and commit opposite links. So every write locks the project row first, and a trigger in the database repeats the check. Our concurrency test starts two opposite writes at once and confirms exactly one link survives. We will show this live.</div>
+</div>
+<div class="slide">
+<section id="ddl">
+<div class="head">
+<p class="eyebrow">DDL · Administration</p>
+<h2>Administrators create and drop views and indexes</h2>
+</div>
+<div class="split">
+<div class="points" style="width:620px;">
+<div class="point rise" style="--i:0;"><h3>A fixed catalog</h3><p>Four reporting views and four indexes, written by hand. A request names one entry; no request text reaches the SQL.</p></div>
+<div class="point rise" style="--i:1;"><h3>Checked inside the transaction</h3><p>The admin role is rechecked before each statement, and an advisory lock runs DDL one at a time.</p></div>
+<div class="point amber rise" style="--i:2;"><h3>Audited</h3><p>Every CREATE VIEW, DROP VIEW, CREATE INDEX and DROP INDEX lands in the pgAudit log.</p></div>
+</div>
+<img class="shot fade" style="--i:1;width:980px;height:442px;object-fit:contain;" src="images/admin-ddl.png" alt="The Views and indexes admin page: reporting views such as report_project_progress and report_blocked_tasks, each with a CREATE VIEW button, and indexes with CREATE INDEX buttons">
+</div>
+<div class="footer"><p>Dependency-Aware Task Manager</p><p class="pageno"></p></div>
+<aside>Speaker: Yusuf. The schema itself is handwritten DDL, applied in one transaction when the database is empty. On top of that, administrators can create or drop predefined reporting views and indexes from the interface. The statements come from a fixed catalog, so a request only picks an entry by name and never injects SQL. The role is rechecked inside the transaction, and each statement is recorded by pgAudit.</aside>
+</section>
+<div class="notes">Speaker: Yusuf. The schema itself is handwritten DDL, applied in one transaction when the database is empty. On top of that, administrators can create or drop predefined reporting views and indexes from the interface. The statements come from a fixed catalog, so a request only picks an entry by name and never injects SQL. The role is rechecked inside the transaction, and each statement is recorded by pgAudit.</div>
+</div>
+<div class="slide">
+<section id="audit" class="alt">
+<div class="head">
+<p class="eyebrow">Auditing</p>
+<h2>Two audit trails: the application and the database</h2>
+</div>
+<div class="row" style="flex:1;align-items:stretch;">
+<div class="card rise" style="--i:0;">
+<p class="tag">Application · task_history</p>
+<h3>Who changed which task, and how</h3>
+<table class="tbl" style="font-size:26px;">
+<tr><th style="width:22%;">Actor</th><th>Change</th><th style="width:16%;">Task</th></tr>
+<tr><td>aec</td><td>status: to do → in progress</td><td>#6</td></tr>
+<tr><td>bob</td><td>prerequisite #8 added</td><td>#4</td></tr>
+<tr><td>aec</td><td>prerequisite #3 → #2</td><td>#8</td></tr>
+</table>
+<p style="font-size:24px;">Written in the same transaction as the change; shown in the task dialog and the activity feed.</p>
+</div>
+<div class="card rise" style="--i:1;border-color:var(--amber);">
+<p class="tag amber">Database · pgAudit</p>
+<h3>Every write and DDL statement</h3>
+<div class="code" style="padding:28px 32px;">
+<p class="cm" style="font-size:24px;">AUDIT: SESSION, … (abridged)</p>
+<p style="font-size:24px;"><span class="hl">DDL</span>,CREATE VIEW,public.report_blocked_tasks</p>
+<p style="font-size:24px;"><span class="hl">DDL</span>,DROP INDEX,idx_task_deadline_open</p>
+<p style="font-size:24px;"><span class="kw">WRITE</span>,INSERT,public.task_dependency</p>
+</div>
+<p style="font-size:24px;">pgaudit.log = ddl, write, role. Parameter logging is off, so no password hashes or tokens reach the log.</p>
+</div>
+</div>
+<div class="footer"><p>Dependency-Aware Task Manager</p><p class="pageno"></p></div>
+<aside>Speaker: Yusuf. Changes are recorded at two levels. The application writes a task_history row in the same transaction as each change, which the task dialog and activity feed read. Underneath, pgAudit logs data writes, role changes and DDL in the PostgreSQL log. Parameter logging is off, so bound values like password hashes and session tokens never appear. In the demo we will grep this log for the statements we just ran.</aside>
+</section>
+<div class="notes">Speaker: Yusuf. Changes are recorded at two levels. The application writes a task_history row in the same transaction as each change, which the task dialog and activity feed read. Underneath, pgAudit logs data writes, role changes and DDL in the PostgreSQL log. Parameter logging is off, so bound values like password hashes and session tokens never appear. In the demo we will grep this log for the statements we just ran.</div>
+</div>
+<div class="slide">
+<section id="access">
+<div class="head">
+<p class="eyebrow">Access control</p>
+<h2>Two roles, checked by FastAPI on every request</h2>
+</div>
+<div class="rise" style="--i:0;">
+<table class="tbl" style="font-size:28px;">
+<tr><th style="width:52%;">Action</th><th style="width:24%;">regular user</th><th style="width:24%;">admin</th></tr>
+<tr><td>Create a project</td><td class="yes">Allowed</td><td class="yes">Allowed</td></tr>
+<tr><td>Tasks, assignments, dependencies, reports</td><td>Projects they belong to</td><td>Projects they belong to</td></tr>
+<tr><td>Project settings, members, deletion</td><td>Projects they own</td><td>Projects they own</td></tr>
+<tr><td>Manage roles, system-wide reports</td><td class="no">Denied</td><td class="yes">Allowed</td></tr>
+<tr><td>Create or drop reporting views and indexes</td><td class="no">Denied</td><td class="yes">Allowed</td></tr>
+</table>
+</div>
+<div class="row rise" style="--i:1;gap:24px;">
+<p style="background:var(--danger-soft);color:#7d1a22;border-radius:999px;padding:14px 32px;font-size:26px;font-weight:600;">Admins get no implicit access to projects</p>
+<p style="background:var(--accent-soft);color:#2e2a8f;border-radius:999px;padding:14px 32px;font-size:26px;font-weight:600;">Sessions store a SHA-256 digest of the token</p>
+</div>
+<div class="footer"><p>Dependency-Aware Task Manager</p><p class="pageno"></p></div>
+<aside>Speaker: Ahmet. This table came from the course feedback on our proposal. Every protected endpoint checks the user’s role and, where needed, project membership or ownership. Note the last two rows: only administrators manage roles and run the DDL. And administrators are not superusers of projects: an admin who is not a member is denied, just like anyone else. The API also refuses to demote the last administrator.</aside>
+</section>
+<div class="notes">Speaker: Ahmet. This table came from the course feedback on our proposal. Every protected endpoint checks the user’s role and, where needed, project membership or ownership. Note the last two rows: only administrators manage roles and run the DDL. And administrators are not superusers of projects: an admin who is not a member is denied, just like anyone else. The API also refuses to demote the last administrator.</div>
+</div>
+<div class="slide">
+<section id="board" class="alt">
+<div class="head">
+<p class="eyebrow">Interface</p>
+<h2>The board shows what can start</h2>
+</div>
+<img class="shot fade" style="--i:0;width:1600px;height:656px;object-fit:contain;align-self:center;" src="images/board.png" alt="The project board with To do, In progress and Done columns; blocked tasks show a red Blocked by badge, ready tasks a green Ready badge, and one task is two days overdue">
+<div class="footer"><p>Dependency-Aware Task Manager</p><p class="pageno"></p></div>
+<aside>Speaker: Ahmet. The board is where the SQL shows up for users. Red cards are blocked by unfinished prerequisites, green Ready means every prerequisite is done, and the waiting count shows how many tasks depend on this one. Filters for priority, assignee, deadline, ready, blocked and overdue are all handwritten WHERE fragments. Dragging a blocked task to In progress is refused with the reason.</aside>
+</section>
+<div class="notes">Speaker: Ahmet. The board is where the SQL shows up for users. Red cards are blocked by unfinished prerequisites, green Ready means every prerequisite is done, and the waiting count shows how many tasks depend on this one. Filters for priority, assignee, deadline, ready, blocked and overdue are all handwritten WHERE fragments. Dragging a blocked task to In progress is refused with the reason.</div>
+</div>
+<div class="slide">
+<section id="insights">
+<div class="head">
+<p class="eyebrow">Reports</p>
+<h2>Delay impact and the critical path</h2>
+</div>
+<img class="shot fade" style="--i:0;width:1600px;height:356px;object-fit:contain;align-self:center;" src="images/critical-path.png" alt="The dependency graph with the critical path highlighted in orange: #3 Write PostgreSQL schema, #4 Implement REST API, #7 Progress and workload reports, #9 Integration testing and #10 Write course report, 19 days in sequence">
+<div class="grid3">
+<div class="card rise" style="--i:1;padding:32px 40px;gap:8px;">
+<p class="num" style="color:var(--amber);">19 days</p>
+<p>Longest chain of unfinished work: #3 → #4 → #7 → #9 → #10.</p>
+</div>
+<div class="card rise" style="--i:2;padding:32px 40px;gap:8px;">
+<p class="num">6 tasks</p>
+<p>Move when #3 slips 10 days; #5 then ends 8 days past its deadline.</p>
+</div>
+<div class="card rise" style="--i:3;padding:32px 40px;gap:8px;">
+<p class="num" style="color:var(--ok);">20%</p>
+<p>Done: 2 of 10 tasks, with 29 days of estimated work left.</p>
+</div>
+</div>
+<div class="footer"><p>Dependency-Aware Task Manager</p><p class="pageno"></p></div>
+<aside>Speaker: Yusuf. Delay impact collects the downstream subgraph with a recursive query and recomputes each task’s finish in topological order, once without the delay and once with it. In the demo data, delaying the schema task by 10 days moves six tasks and pushes #5 eight days past its deadline. The critical path is the longest chain of unfinished work, 19 days here, and the graph highlights it. The reports page also shows progress, workload, blocked and overdue tasks.</aside>
+</section>
+<div class="notes">Speaker: Yusuf. Delay impact collects the downstream subgraph with a recursive query and recomputes each task’s finish in topological order, once without the delay and once with it. In the demo data, delaying the schema task by 10 days moves six tasks and pushes #5 eight days past its deadline. The critical path is the longest chain of unfinished work, 19 days here, and the graph highlights it. The reports page also shows progress, workload, blocked and overdue tasks.</div>
+</div>
+<div class="slide">
+<section id="verification" class="alt">
+<div class="head">
+<p class="eyebrow">Verification</p>
+<h2>Tested on every pull request</h2>
+</div>
+<div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:32px;flex:1;">
+<div class="card rise" style="--i:0;">
+<p class="num">45</p>
+<h3 style="font-size:32px;">backend tests</h3>
+<p style="font-size:26px;">Against PostgreSQL with pgAudit, including the whole demo script.</p>
+</div>
+<div class="card rise" style="--i:1;">
+<p class="num">21</p>
+<h3 style="font-size:32px;">frontend tests</h3>
+<p style="font-size:26px;">Plus ESLint and a production build.</p>
+</div>
+<div class="card rise" style="--i:2;">
+<p class="num" style="color:var(--danger);">1</p>
+<h3 style="font-size:32px;">link survives</h3>
+<p style="font-size:26px;">When two opposite links are written at the same moment.</p>
+</div>
+<div class="card rise" style="--i:3;">
+<p class="num" style="color:var(--ok);">0</p>
+<h3 style="font-size:32px;">password hashes</h3>
+<p style="font-size:26px;">In the pgAudit log after the DDL and write checks.</p>
+</div>
+</div>
+<p class="lede rise" style="--i:4;">GitHub Actions also upgrades databases from every earlier schema version and checks that nothing is lost.</p>
+<div class="footer"><p>Dependency-Aware Task Manager</p><p class="pageno"></p></div>
+<aside>Speaker: Yusuf. Every pull request runs the checks in GitHub Actions on a fresh PostgreSQL with pgAudit. 45 backend tests, including the entire demo walkthrough, so the demo you are about to see is tested. 21 frontend tests with lint and build. The concurrency test forces two opposite links at once and confirms one survives. And the audit log is checked to contain no password hashes. An upgrade check migrates databases from earlier schema versions.</aside>
+</section>
+<div class="notes">Speaker: Yusuf. Every pull request runs the checks in GitHub Actions on a fresh PostgreSQL with pgAudit. 45 backend tests, including the entire demo walkthrough, so the demo you are about to see is tested. 21 frontend tests with lint and build. The concurrency test forces two opposite links at once and confirms one survives. And the audit log is checked to contain no password hashes. An upgrade check migrates databases from earlier schema versions.</div>
+</div>
+<div class="slide">
+<section id="team">
+<div class="head">
+<p class="eyebrow">Team</p>
+<h2>Who built what</h2>
+</div>
+<div class="grid3" style="flex:1;">
+<div class="card rise" style="--i:0;">
+<h3>Ahmet Emir Coşkun</h3>
+<p>Projects and members, the task board and blocked-task indicators.</p>
+</div>
+<div class="card rise" style="--i:1;">
+<h3>İshak Bedir Yorgancı</h3>
+<p>Task CRUD, dependency links, prerequisite checks and the critical-path view.</p>
+</div>
+<div class="card rise" style="--i:2;">
+<h3>Yusuf Duman</h3>
+<p>Task history, pgAudit, delay impact, administrative reporting and dashboards.</p>
+</div>
+</div>
+<div class="card rise" style="--i:3;flex:none;background:var(--accent-soft);border-color:#cfcaf7;">
+<p style="color:#2e2a8f;font-size:28px;"><b>Together:</b> the schema, cycle detection and the recursive queries. Work ran through GitHub issues and reviewed pull requests; AI coding assistants helped, and their contributions are labeled on GitHub.</p>
+</div>
+<div class="footer"><p>Dependency-Aware Task Manager</p><p class="pageno"></p></div>
+<aside>Speaker: each member names their own part. This follows the work division in our proposal. We designed the schema, the cycle detection and the key recursive queries together, and integration and testing were shared. Every change went through an issue and a pull request with CI, and AI-assisted contributions are labeled on GitHub.</aside>
+</section>
+<div class="notes">Speaker: each member names their own part. This follows the work division in our proposal. We designed the schema, the cycle detection and the key recursive queries together, and integration and testing were shared. Every change went through an issue and a pull request with CI, and AI-assisted contributions are labeled on GitHub.</div>
+</div>
+<div class="slide">
+<section id="demo" class="accent">
+<div class="head">
+<p class="eyebrow" style="color:#e6e4ff;">Live demo</p>
+<h1 class="rise" style="--i:0;font-size:96px;">Let’s see it run</h1>
+</div>
+<div style="display:grid;grid-template-columns:1fr 1fr;column-gap:64px;row-gap:28px;flex:1;align-content:start;">
+<p class="rise" style="--i:1;font-size:32px;"><b style="color:#fbfbff;">1 ·</b> Board and filters as aec</p>
+<p class="rise" style="--i:2;font-size:32px;"><b style="color:#fbfbff;">4 ·</b> bob is denied /admin and another project</p>
+<p class="rise" style="--i:3;font-size:32px;"><b style="color:#fbfbff;">2 ·</b> Two users, one rejected cycle</p>
+<p class="rise" style="--i:4;font-size:32px;"><b style="color:#fbfbff;">5 ·</b> Admin runs CREATE VIEW, then the pgAudit log</p>
+<p class="rise" style="--i:5;font-size:32px;"><b style="color:#fbfbff;">3 ·</b> Delay #3 by 10 days, then the reports</p>
+</div>
+<h3 class="rise" style="--i:6;">Thank you · Questions?</h3>
+<div class="footer"><p>Dependency-Aware Task Manager</p><p class="pageno"></p></div>
+<aside>Switch to the browser (two windows, one private) and the terminal. Short demo path, about 5 minutes: 1) aec: board, Ready/Blocked/Overdue filters. 2) Window A aec opens #8; window B bob adds #8 as prerequisite of #4; back in A link #4: rejected with the cycle, click Show in graph. 3) #3 Delay impact, 10 days; then Reports. 4) bob opens /admin (sent home) and /projects/2 (not a member). 5) admin: Views and indexes, CREATE VIEW on Blocked tasks; terminal: docker compose logs db | grep "AUDIT: SESSION" | tail -n 10. Reset first with reset-db --demo. If time is short, do steps 2 and 5 only.</aside>
+</section>
+<div class="notes">Switch to the browser (two windows, one private) and the terminal. Short demo path, about 5 minutes: 1) aec: board, Ready/Blocked/Overdue filters. 2) Window A aec opens #8; window B bob adds #8 as prerequisite of #4; back in A link #4: rejected with the cycle, click Show in graph. 3) #3 Delay impact, 10 days; then Reports. 4) bob opens /admin (sent home) and /projects/2 (not a member). 5) admin: Views and indexes, CREATE VIEW on Blocked tasks; terminal: docker compose logs db | grep "AUDIT: SESSION" | tail -n 10. Reset first with reset-db --demo. If time is short, do steps 2 and 5 only.</div>
+</div>
+</body>
+</html>
