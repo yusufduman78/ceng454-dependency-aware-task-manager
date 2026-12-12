@@ -33,6 +33,10 @@ class Database:
         )
 
     def _configure(self, conn: psycopg.Connection) -> None:
+        # The project-row locks and the cycle trigger rely on each statement
+        # seeing rows committed while it waited, so do not inherit the server's
+        # default_transaction_isolation.
+        conn.isolation_level = psycopg.IsolationLevel.READ_COMMITTED
         # current_date / now() follow the team's time zone, not the server's.
         conn.execute("SELECT set_config('TimeZone', %s, false)", (self.timezone,))
         conn.commit()

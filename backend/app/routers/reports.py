@@ -100,7 +100,8 @@ def project_graph(project_id: int, user: CurrentUser, db: DB) -> dict:
         project_access(conn, project_id, user)
         nodes = conn.execute(
             """
-            SELECT t.task_id, t.title, t.status, t.priority, t.deadline, t.archived_at,
+            SELECT t.task_id, t.title, t.status, t.priority, t.deadline, t.estimated_days,
+                   t.archived_at,
                    COALESCE(t.status <> 'done' AND t.deadline < current_date, false) AS is_overdue,
                    (t.status <> 'done' AND EXISTS (
                        SELECT 1 FROM task_dependency d JOIN task p ON p.task_id = d.depends_on_task_id
@@ -117,4 +118,8 @@ def project_graph(project_id: int, user: CurrentUser, db: DB) -> dict:
             """,
             (project_id,),
         ).fetchall()
-        return {"nodes": nodes, "edges": edges}
+        return {
+            "nodes": nodes,
+            "edges": edges,
+            "critical_path": dep_service.critical_path(conn, project_id),
+        }
