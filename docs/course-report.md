@@ -18,7 +18,7 @@ The [project scope](project-scope.md) fixes two application roles, `regular` and
 | API | Python 3.12, FastAPI, psycopg 3 | Sessions, role and project checks, handwritten SQL with bound parameters, transactions |
 | Interface | React, Bootstrap 5, Vite | Board, task details, dependency graph, reports, and administration |
 
-The API runs every request in one transaction (`Database.tx()` in [`db.py`](../backend/app/db.py)). A task change and its history rows commit together or not at all. No ORM or query builder is used. Every value reaches PostgreSQL as a psycopg parameter. The only SQL text that changes at run time is the administrative DDL, which comes from a fixed catalog (section 5.3).
+Each endpoint runs its statements in one transaction (`Database.tx()` in [`db.py`](../backend/app/db.py)), after the session lookup, which runs in its own short transaction. A task change and its history rows commit together or not at all. Every pooled connection is pinned to `READ COMMITTED`, so the server's default isolation level does not matter (section 6). No ORM or query builder is used. Every value reaches PostgreSQL as a psycopg parameter. SQL text changes at run time in only two ways: board filters append fixed `WHERE` fragments, and the administrative DDL comes from a fixed catalog (section 5.3).
 
 The database has two roles. `dtm_bootstrap` is the container's superuser and is used only by the init scripts. The API connects as `dtm`, which owns the `dtm` and `dtm_test` databases but cannot create databases or roles. Both passwords come from a local `.env` file, and the port is published only on `127.0.0.1`.
 
@@ -77,7 +77,7 @@ GROUP BY t.task_id, a.full_name
 ORDER BY t.deadline NULLS LAST, t.task_id
 ```
 
-The full prerequisite chain of a task uses a recursive query. `UNION` removes repeated rows, so the walk stays linear in the number of tasks even when the graph is dense:
+The full prerequisite chain of a task uses a recursive query:
 
 ```sql
 WITH RECURSIVE chain (task_id, depth) AS (
@@ -93,7 +93,11 @@ GROUP BY t.task_id, t.title, t.status
 ORDER BY depth, t.task_id
 ```
 
-Project reports, the admin overview, and the predefined views count only tasks that are not archived. An archived prerequisite still blocks the tasks that wait for it. They use `count(*) FILTER (WHERE ...)` for progress and workload, and date arithmetic against `current_date` for overdue and upcoming work. The session time zone is set from `APP_TIMEZONE`, so "today" matches the team's calendar. Search uses `ILIKE` with escaped `%` and `_`. The board's deadline filter keeps tasks whose deadline falls between today and a chosen number of days ahead (`deadline BETWEEN current_date AND current_date + %s`), or tasks with no deadline (`deadline IS NULL`).
+Its rows are `(task_id, depth)` pairs, so `UNION` drops a task that is reached twice at the same depth. The walk is bounded by the number of tasks times the depth, which is capped at 500, not by the number of paths, so it stays fast on dense graphs. The cycle check in section 6 tracks only task IDs and is linear in the number of tasks.
+
+The board's blocked and ready flags use correlated `count(*)` subqueries over `task_dependency`. A task is ready when it is unfinished and every prerequisite is done (`ready=true` adds `(status <> 'done' AND open_prerequisite_count = 0) = %s`).
+
+Project reports, the admin overview, and the predefined views count only tasks that are not archived. An archived prerequisite still blocks the tasks that wait for it, so the critical path keeps it (section 7). The reports use `count(*) FILTER (WHERE ...)` for progress and workload, and date arithmetic against `current_date` for overdue and upcoming work. The session time zone is set from `APP_TIMEZONE`, so "today" matches the team's calendar. Search uses `ILIKE` with escaped `%` and `_`. The board's deadline filter keeps tasks whose deadline falls between today and a chosen number of days ahead (`deadline BETWEEN current_date AND current_date + %s`), or tasks with no deadline (`deadline IS NULL`).
 
 ## 5. Access control
 
@@ -132,7 +136,7 @@ Status rules follow the graph. A blocked task cannot start or finish. A started 
 
 ## 7. Delay impact and critical path
 
-`GET /api/tasks/{id}/impact?delay_days=n` collects the downstream subgraph with a recursive query and processes it in topological order. Each task's projected finish is the latest finish of its prerequisites plus its own estimate, or its deadline if that is later. The analysis runs twice, once without the delay (baseline) and once with it. Each row reports the baseline finish, the projected finish, the added delay, and any days past the deadline. The critical path is the longest chain of unfinished work by estimated days.
+`GET /api/tasks/{id}/impact?delay_days=n` collects the downstream subgraph with a recursive query and processes it in topological order. Each task's projected finish is the latest finish of its prerequisites plus its own estimate, or its deadline if that is later. The analysis runs twice, once without the delay (baseline) and once with it. Each row reports the baseline finish, the projected finish, the added delay, and any days past the deadline. The critical path is the longest chain of unfinished work by estimated days. `GET /api/projects/{id}/reports` and `GET /api/projects/{id}/graph` both return it, with each task's estimate, so the interface can highlight the chain on the dependency graph. Unlike the summary counts, the critical path includes unfinished archived tasks. An archived prerequisite still blocks its dependents, so its estimate stays on the chain until it is done or the link is removed. `test_critical_path_keeps_archived_unfinished_prerequisites` covers this rule.
 
 These longest-path calculations run in Python over the small subgraph returned by SQL. Enumerating every path in SQL grows exponentially with the number of alternative routes, as recorded in [decision 0001](decisions/0001-prototype-1-architecture.md). The [research notes](../research/dependency-query-experiments.md) show how `UNION` visits a shared prerequisite once.
 
@@ -141,36 +145,49 @@ These longest-path calculations run in Python over the small subgraph returned b
 The system records changes at two levels:
 
 - **Application history.** `task_history` records who changed what, in the same transaction as the change. The task dialog and the project activity feed read it.
-- **pgAudit.** [`docker-compose.yml`](../docker-compose.yml) loads pgAudit with `pgaudit.log = ddl,write,role` and `pgaudit.log_relation = on`. Data changes, role changes, and administrative DDL appear in the PostgreSQL log. `pgaudit.log_parameter = off` keeps bound values out of the log, so password hashes and token digests are not written. The bootstrap script turns statement auditing off while it sets the application role's password.
+- **pgAudit.** [`docker-compose.yml`](../docker-compose.yml) loads pgAudit with `pgaudit.log = ddl,write,role` and `pgaudit.log_relation = on`. Data changes and administrative DDL appear in the PostgreSQL log. A change to a user's application role is an `UPDATE` on `app_user`, so it is logged as `WRITE`. pgAudit's `ROLE` class covers database role statements such as `CREATE ROLE` and `GRANT`. `pgaudit.log_parameter = off` keeps bound values out of the log, so password hashes and token digests are not written. The bootstrap script turns statement auditing off while it sets the application role's password.
 
   Each dependency insert also logs an `UPDATE` on `project`. That is the cycle trigger's no-op update, which makes concurrent graph writers wait their turn (section 6), not a change to the project.
 
 ## 9. Verification
 
-Checked on 6 December 2026 on Windows 11 with Docker Desktop, PostgreSQL 16 with pgAudit, Python 3.12, and Node.js 24.
+Verification happened in two ways. A team member walked through the system by hand on 6 December 2026. Since then, the [Checks workflow](../.github/workflows/checks.yml) has repeated the automatable parts on every pull request and every push to `main`.
+
+### 9.1 Local walkthrough, 6 December 2026
+
+Windows 11 with Docker Desktop, PostgreSQL 16 with pgAudit, Python 3.12, and Node.js 24. The figures are the ones at the time. The current figures are in section 9.2.
 
 | Check | Result |
 | --- | --- |
-| Backend tests, `uv run --locked pytest` | 39 passed. The 38 tests at the time of the full walkthrough passed on three consecutive runs. |
-| Concurrent cycle rejection ([`test_concurrency.py`](../backend/tests/test_concurrency.py)) | Through the API, opposite links gave one `201` and one `409` with the cycle. Through direct inserts, the trigger rejected the second link with `task_dependency_no_cycle`. One link remained in both cases. |
-| Backend lint, `ruff check app tests` | No findings |
-| Frontend tests, ESLint, production build | 12 tests passed, no lint findings, build succeeded. The same checks passed in CI on 7 December 2026, after the report animations and the cycle highlight in the graph were added. |
+| Backend and frontend tests | The 38 backend tests at the time passed on three consecutive runs. The 12 frontend tests at the time, ESLint, and the production build passed. |
 | Clean setup from a new clone and Docker volume, following the README | Schema created on first API start; `create-admin` created the first administrator and refused a second |
 | Role and project checks over HTTP | Regular user: `403` for admin endpoints and DDL. Non-member and non-member admin: `403` for the project. No token: `401`. Admin: `200` for view and index create and drop. |
 | pgAudit | `CREATE VIEW`, `CREATE INDEX`, `DROP INDEX`, `DROP VIEW`, and data writes logged. No password hashes or role passwords in the log. |
 | Browser workflows | Sign-in, board, task dialog, a stale-dialog cycle rejection with the cycle path, prerequisite replacement, delay impact, reports, admin redirect for a regular user, non-member denial, and view creation from the admin screen. No console errors. |
-| Continuous integration | Every pull request runs the backend tests against PostgreSQL with pgAudit, ruff, the database upgrade check, and the frontend tests, lint, and build. |
 | Upgrade of a prototype database | [`002-integrate-prototype.sql`](../database/migrations/002-integrate-prototype.sql) ran twice. Task history was kept, the missing owner membership was added, the old session became a valid digest, and the owner membership key was added. |
+
+### 9.2 Continuous integration
+
+Each run starts the Docker database from `docker-compose.yml` (PostgreSQL 16 with pgAudit) on Ubuntu, with Python 3.12 and Node.js 24.
+
+| Check | Result |
+| --- | --- |
+| Backend tests, `uv run --locked pytest` | 45 passed. They include the full [demo walkthrough](demo.md) against the seeded data (board filters including *Ready*, the blocked-task `409`, the stale-dialog cycle `[8, 4, 8]`, prerequisite replacement, the 10-day delay impact, the 19-day critical path from the reports and the graph, access checks, and the administrative DDL), plus serving the built interface and its client-side routes. |
+| Concurrent cycle rejection ([`test_concurrency.py`](../backend/tests/test_concurrency.py)) | Through the API, opposite links give one `201` and one `409` with the cycle. Through direct inserts, the trigger rejects the second link with `task_dependency_no_cycle`. One link remains in both cases. API connections stay at `READ COMMITTED` when the server default is `SERIALIZABLE`. |
+| Backend lint, `ruff check` and `ruff format --check` | No findings |
+| Frontend tests, ESLint, production build | 21 tests passed, no lint findings, and the build has no chunk-size warnings after route-level code splitting |
+| pgAudit | The log contains administrative `CREATE VIEW`, `CREATE INDEX`, `DROP INDEX`, and `DROP VIEW` entries and `WRITE` entries. It contains no `pbkdf2_sha256` password hash and no demo password. |
+| Database upgrade check ([`upgrade.sh`](../database/checks/upgrade.sh)) | Databases from the prototype 1, archive, and staged schemas are upgraded twice. Their rows are kept, and each upgraded schema contains every object of a fresh one. |
 
 ## 10. Limitations
 
 - The demo accounts share the password `1234` and are only for disposable databases. Production builds hide them unless `VITE_DEMO_ACCOUNTS=true`.
 - The pgAudit log stays in the container log. A deployment would ship it to separate storage.
 - The delay model assumes each deadline was achievable before the delay and that estimates are in calendar days.
-- The trigger's serialization relies on `READ COMMITTED`, which the API uses. At `REPEATABLE READ` or higher, a writer with an older snapshot fails with a serialization error and must retry.
+- The trigger's serialization relies on `READ COMMITTED`. The API pins every pooled connection to it in [`db.py`](../backend/app/db.py), and a test confirms this even when the server default is `SERIALIZABLE`. A direct client at `REPEATABLE READ` or higher still gets a serialization error from the trigger when its snapshot is older than a concurrent graph change, and must retry.
 
 ## 11. Team process and AI use
 
-Work followed the [contribution workflow](../CONTRIBUTING.md): issues with acceptance criteria and focused PRs into `main`, each checked by CI. Until 6 December 2026 a teammate's approval was required before merging. After that ([#29](https://github.com/yusufduman78/ceng454-dependency-aware-task-manager/pull/29)), approval became optional. The workflow still asks for a teammate's review of changes to the schema, the access rules, or another member's work. The prototype ([#14](https://github.com/yusufduman78/ceng454-dependency-aware-task-manager/pull/14)), the research notes and relational model ([#15](https://github.com/yusufduman78/ceng454-dependency-aware-task-manager/pull/15), [#16](https://github.com/yusufduman78/ceng454-dependency-aware-task-manager/pull/16)), task archiving ([#17](https://github.com/yusufduman78/ceng454-dependency-aware-task-manager/pull/17)), and the staged API and interface work ([#18](https://github.com/yusufduman78/ceng454-dependency-aware-task-manager/pull/18)–[#22](https://github.com/yusufduman78/ceng454-dependency-aware-task-manager/pull/22)) were integrated under [#13](https://github.com/yusufduman78/ceng454-dependency-aware-task-manager/issues/13).
+Work followed the [contribution workflow](../CONTRIBUTING.md): issues with acceptance criteria and focused PRs into `main`, each checked by CI. Until 6 December 2026 a teammate's approval was required before merging. After that ([#29](https://github.com/yusufduman78/ceng454-dependency-aware-task-manager/pull/29)), approval became optional. The workflow still asks for a teammate's review of changes to the schema, the access rules, or another member's work. The prototype ([#14](https://github.com/yusufduman78/ceng454-dependency-aware-task-manager/pull/14)), the research notes and relational model ([#15](https://github.com/yusufduman78/ceng454-dependency-aware-task-manager/pull/15), [#16](https://github.com/yusufduman78/ceng454-dependency-aware-task-manager/pull/16)), task archiving ([#17](https://github.com/yusufduman78/ceng454-dependency-aware-task-manager/pull/17)), and the staged API and interface work ([#18](https://github.com/yusufduman78/ceng454-dependency-aware-task-manager/pull/18)–[#22](https://github.com/yusufduman78/ceng454-dependency-aware-task-manager/pull/22)) were integrated under [#13](https://github.com/yusufduman78/ceng454-dependency-aware-task-manager/issues/13). Later PRs added the critical path on the graph API and the ready filter ([#36](https://github.com/yusufduman78/ceng454-dependency-aware-task-manager/pull/36)), the matching scheduling interface ([#37](https://github.com/yusufduman78/ceng454-dependency-aware-task-manager/pull/37)), the automated demo walkthrough in CI ([#38](https://github.com/yusufduman78/ceng454-dependency-aware-task-manager/issues/38)), and this documentation update ([#39](https://github.com/yusufduman78/ceng454-dependency-aware-task-manager/issues/39)).
 
 AI coding assistants helped write code, tests, and documentation, and every AI-authored issue, PR, and review is labeled `[AI: ...]` on GitHub. The team reviewed the changes and ran the checks in section 9.

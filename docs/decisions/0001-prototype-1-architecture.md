@@ -17,7 +17,7 @@ Prototype 1 needs a working database, API, and interface that the whole team can
 
 - PostgreSQL 16 with pgAudit runs in Docker (`docker compose up -d`), on port 5433 so it does not clash with a local PostgreSQL.
 - Sessions are 64-character random tokens in `auth_session`; passwords are hashed with PBKDF2-SHA256 (`hashlib`).
-- The API checks for cycles with a recursive query so it can show the cycle to the user, and locks the project row while doing so. A `BEFORE INSERT` trigger runs the same check in the database.
+- The API checks for cycles with a recursive query so it can show the cycle to the user, and locks the project row while doing so. A `BEFORE INSERT OR UPDATE` trigger runs the same check in the database.
 - Task history is written by the API in the same transaction as the change, so it records who made the change.
 
 ## Consequences and follow-up
