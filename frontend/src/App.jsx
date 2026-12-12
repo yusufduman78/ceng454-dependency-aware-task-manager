@@ -1,11 +1,13 @@
+import { lazy, Suspense } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { useAuth } from './auth.jsx'
 import Layout from './components/Layout.jsx'
 import { Spinner } from './components/ui.jsx'
-import LoginPage from './pages/LoginPage.jsx'
-import ProjectsPage from './pages/ProjectsPage.jsx'
-import ProjectPage from './pages/ProjectPage.jsx'
-import AdminPage from './pages/AdminPage.jsx'
+
+const LoginPage = lazy(() => import('./pages/LoginPage.jsx'))
+const ProjectsPage = lazy(() => import('./pages/ProjectsPage.jsx'))
+const ProjectPage = lazy(() => import('./pages/ProjectPage.jsx'))
+const AdminPage = lazy(() => import('./pages/AdminPage.jsx'))
 
 function RequireAuth({ children, admin = false }) {
   const { user, loading } = useAuth()
@@ -30,27 +32,29 @@ function LoginRoute() {
 
 export default function App() {
   return (
-    <Routes>
-      <Route path="/login" element={<LoginRoute />} />
-      <Route
-        element={
-          <RequireAuth>
-            <Layout />
-          </RequireAuth>
-        }
-      >
-        <Route index element={<ProjectsPage />} />
-        <Route path="projects/:projectId/*" element={<ProjectPage />} />
+    <Suspense fallback={<Spinner className="mt-5" />}>
+      <Routes>
+        <Route path="/login" element={<LoginRoute />} />
         <Route
-          path="admin/*"
           element={
-            <RequireAuth admin>
-              <AdminPage />
+            <RequireAuth>
+              <Layout />
             </RequireAuth>
           }
-        />
-      </Route>
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+        >
+          <Route index element={<ProjectsPage />} />
+          <Route path="projects/:projectId/*" element={<ProjectPage />} />
+          <Route
+            path="admin/*"
+            element={
+              <RequireAuth admin>
+                <AdminPage />
+              </RequireAuth>
+            }
+          />
+        </Route>
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </Suspense>
   )
 }

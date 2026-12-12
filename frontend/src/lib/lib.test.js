@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cycleLinks, downstream, layoutGraph, parseCycleParam, routePath, upstream } from './graph.js'
+import { criticalPathLinks, cycleLinks, downstream, formatUnblockedToast, layoutGraph, newlyUnblockedTasks, parseCycleParam, routePath, upstream } from './graph.js'
 import { daysUntil, describeHistory, relativeDeadline } from './format.js'
 
 const nodes = [1, 2, 3, 4, 5].map((task_id) => ({ task_id }))
@@ -116,5 +116,68 @@ describe('cycleLinks', () => {
     expect(parseCycleParam('8,4,8')).toEqual([8, 4, 8])
     expect(parseCycleParam('8,x,8')).toBeNull()
     expect(parseCycleParam('')).toBeNull()
+  })
+})
+
+describe('criticalPathLinks', () => {
+  it('builds ordered edges and node/edge sets from critical path tasks', () => {
+    const cp = criticalPathLinks([{ task_id: 3 }, { task_id: 4 }, { task_id: 7 }, { task_id: 10 }])
+    expect(cp.ids).toEqual([3, 4, 7, 10])
+    expect([...cp.nodes]).toEqual([3, 4, 7, 10])
+    expect(cp.edges).toEqual([
+      { source: 3, target: 4 },
+      { source: 4, target: 7 },
+      { source: 7, target: 10 },
+    ])
+    expect(cp.keys.has('4-7')).toBe(true)
+  })
+
+  it('handles a single-task critical path and empty inputs', () => {
+    const single = criticalPathLinks([{ task_id: 5 }])
+    expect(single.ids).toEqual([5])
+    expect(single.edges).toEqual([])
+    expect(criticalPathLinks([])).toBeNull()
+    expect(criticalPathLinks(null)).toBeNull()
+  })
+})
+
+describe('newlyUnblockedTasks', () => {
+  const sampleGraph = {
+    nodes: [
+      { task_id: 1, title: 'Schema', status: 'in_progress', archived_at: null },
+      { task_id: 2, title: 'Auth', status: 'todo', archived_at: null },
+      { task_id: 3, title: 'API', status: 'todo', archived_at: null },
+      { task_id: 4, title: 'UI', status: 'todo', archived_at: null },
+      { task_id: 5, title: 'Old', status: 'todo', archived_at: '2026-12-01T00:00:00Z' },
+    ],
+    edges: [
+      { source: 1, target: 3 }, // API only waits on Schema -> unblocked when #1 finishes
+      { source: 1, target: 4 }, // UI waits on Schema AND Auth -> still blocked when #1 finishes
+      { source: 2, target: 4 },
+      { source: 1, target: 5 }, // Archived dependent is ignored
+    ],
+  }
+
+  it('finds only open non-archived dependents whose last open prerequisite just finished', () => {
+    expect(newlyUnblockedTasks(1, sampleGraph)).toEqual([{ task_id: 3, title: 'API' }])
+  })
+
+  it('returns nothing when the task is already done or graph is empty', () => {
+    expect(newlyUnblockedTasks(1, { nodes: [{ task_id: 1, status: 'done' }], edges: [] })).toEqual([])
+    expect(newlyUnblockedTasks(1, null)).toEqual([])
+  })
+
+  it('formats unblocked task toast summaries concisely', () => {
+    expect(formatUnblockedToast('#1 moved to Done', [])).toBe('#1 moved to Done')
+    expect(formatUnblockedToast('#1 moved to Done', [{ task_id: 3 }, { task_id: 8 }]))
+      .toBe('#1 moved to Done — unblocked #3, #8')
+    expect(
+      formatUnblockedToast('#1 moved to Done', [
+        { task_id: 3 },
+        { task_id: 4 },
+        { task_id: 5 },
+        { task_id: 6 },
+      ]),
+    ).toBe('#1 moved to Done — unblocked 4 tasks (#3, #4, #5, +1 more)')
   })
 })

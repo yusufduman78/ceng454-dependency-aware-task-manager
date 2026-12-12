@@ -203,3 +203,64 @@ export function parseCycleParam(value) {
   const ids = value.split(',').map((s) => (/^\d+$/.test(s.trim()) ? Number(s) : NaN))
   return ids.every(Number.isInteger) ? ids : null
 }
+
+/**
+ * Turns a critical path task list into node/edge sets for graph highlighting.
+ * Adjacent tasks [a, b] in the critical path correspond to edge a -> b.
+ */
+export function criticalPathLinks(tasks) {
+  if (!Array.isArray(tasks) || tasks.length === 0) return null
+  const ids = tasks.map((t) => (typeof t === 'number' ? t : t?.task_id)).filter(Number.isInteger)
+  if (ids.length === 0) return null
+  const edges = []
+  for (let i = 0; i + 1 < ids.length; i++) {
+    edges.push({ source: ids[i], target: ids[i + 1] })
+  }
+  return {
+    ids,
+    nodes: new Set(ids),
+    edges,
+    keys: new Set(edges.map((e) => `${e.source}-${e.target}`)),
+  }
+}
+
+/**
+ * Direct dependents that become unblocked when `completedTaskId` is marked done.
+ * A dependent is unblocked if it is open, not archived, and has no other
+ * unfinished prerequisite in `graph`.
+ */
+export function newlyUnblockedTasks(completedTaskId, graph) {
+  if (!graph?.nodes?.length || !graph?.edges?.length) return []
+  const byId = new Map(graph.nodes.map((n) => [n.task_id, n]))
+  const current = byId.get(completedTaskId)
+  if (!current || current.status === 'done') return []
+
+  const prereqsByTask = new Map()
+  const dependents = new Set()
+  for (const e of graph.edges) {
+    if (!prereqsByTask.has(e.target)) prereqsByTask.set(e.target, [])
+    prereqsByTask.get(e.target).push(e.source)
+    if (e.source === completedTaskId) dependents.add(e.target)
+  }
+
+  const unblocked = []
+  for (const depId of dependents) {
+    const dep = byId.get(depId)
+    if (!dep || dep.status === 'done' || dep.archived_at) continue
+    const prereqs = prereqsByTask.get(depId) || []
+    const otherOpen = prereqs.some((pid) => pid !== completedTaskId && byId.get(pid)?.status !== 'done')
+    if (!otherOpen) unblocked.push({ task_id: dep.task_id, title: dep.title })
+  }
+  return unblocked.sort((a, b) => a.task_id - b.task_id)
+}
+
+/** Formats a toast message announcing any tasks newly unblocked by completion. */
+export function formatUnblockedToast(baseMessage, unblocked) {
+  if (!unblocked || unblocked.length === 0) return baseMessage
+  if (unblocked.length <= 3) {
+    const labels = unblocked.map((t) => `#${t.task_id}`).join(', ')
+    return `${baseMessage} — unblocked ${labels}`
+  }
+  const preview = unblocked.slice(0, 3).map((t) => `#${t.task_id}`).join(', ')
+  return `${baseMessage} — unblocked ${unblocked.length} tasks (${preview}, +${unblocked.length - 3} more)`
+}

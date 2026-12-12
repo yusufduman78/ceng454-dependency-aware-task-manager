@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { api } from '../api.js'
 import { formatDate, plural } from '../lib/format.js'
 import { DonutChart } from '../arc/donut-chart.tsx'
 import { Gauge } from '../arc/gauge.tsx'
 import { motionTokens } from '../arc/motion-tokens.ts'
 import { motion, useReducedMotion } from 'motion/react'
-import { Avatar, EmptyState, ErrorAlert, PriorityBadge, Spinner, StatCard } from './ui.jsx'
+import { Avatar, EmptyState, ErrorAlert, PriorityBadge, Spinner } from './ui.jsx'
+import { StatCard } from './StatCard.jsx'
 
 // The band the done share reaches names the state, so it never rests on color alone.
 const PROGRESS_BANDS = [
@@ -15,13 +17,14 @@ const PROGRESS_BANDS = [
   { from: 100, tone: 'success', label: 'Complete' },
 ]
 
-function Section({ title, icon, children, count }) {
+function Section({ title, icon, children, count, action }) {
   return (
     <div className="card border-0 shadow-sm h-100">
       <div className="card-header bg-transparent fw-semibold d-flex align-items-center">
         <i className={`bi ${icon} me-2`} />
         {title}
         {count !== undefined && <span className="badge text-bg-light border ms-2">{count}</span>}
+        {action && <div className="ms-auto">{action}</div>}
       </div>
       <div className="card-body">{children}</div>
     </div>
@@ -89,7 +92,17 @@ export default function ReportsView({ project, version, openTask }) {
       </div>
 
       <div className="col-12">
-        <Section title="Critical path" icon="bi-signpost-split">
+        <Section
+          title="Critical path"
+          icon="bi-signpost-split"
+          action={
+            rep.critical_path.tasks.length > 0 && (
+              <Link className="btn btn-sm btn-outline-primary" to={`/projects/${project.project_id}/graph?focus=critical`}>
+                <i className="bi bi-diagram-3 me-1" />Show in graph
+              </Link>
+            )
+          }
+        >
           {rep.critical_path.tasks.length === 0 ? (
             <div className="small text-body-secondary">All tasks are done.</div>
           ) : (
@@ -109,6 +122,7 @@ export default function ReportsView({ project, version, openTask }) {
                     {i > 0 && <i className="bi bi-arrow-right text-body-tertiary" />}
                     <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => openTask(t.task_id)}>
                       #{t.task_id} {t.title}
+                      {t.estimated_days != null && <span className="badge text-bg-light border ms-1">{t.estimated_days}d</span>}
                     </button>
                   </motion.span>
                 ))}
@@ -171,7 +185,7 @@ export default function ReportsView({ project, version, openTask }) {
         <Section title="Overdue tasks" icon="bi-alarm" count={rep.overdue.length}>
           {rep.overdue.length === 0 ? <EmptyState icon="bi-emoji-smile" title="Nothing is overdue" /> : (
             <table className="table table-sm align-middle mb-0">
-              <thead><tr><th>Task</th><th>Assignee</th><th>Deadline</th><th className="text-end">Late</th><th className="text-end">Waiting</th></tr></thead>
+              <thead><tr><th>Task</th><th>Assignee</th><th>Deadline</th><th className="text-end">Late</th><th className="text-end">Waiting</th><th /></tr></thead>
               <tbody>
                 {rep.overdue.map((t) => (
                   <tr key={t.task_id}>
@@ -180,6 +194,16 @@ export default function ReportsView({ project, version, openTask }) {
                     <td className="small">{formatDate(t.deadline)}</td>
                     <td className="text-end text-danger fw-semibold">{t.days_overdue}d</td>
                     <td className="text-end small">{t.direct_dependents}</td>
+                    <td className="text-end">
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-outline-primary py-0 px-2"
+                        onClick={() => openTask(t.task_id, 'impact')}
+                        title="Project downstream delay impact"
+                      >
+                        <i className="bi bi-lightning-charge me-1" />Impact
+                      </button>
+                    </td>
                   </tr>
                 ))}
               </tbody>

@@ -1,15 +1,16 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api.js'
 import { PRIORITIES, STATUSES, statusInfo } from '../lib/format.js'
+import { formatUnblockedToast, newlyUnblockedTasks } from '../lib/graph.js'
 import { useToast } from './feedback.jsx'
 import { Avatar, DeadlineText, ErrorAlert, PriorityBadge, Spinner } from './ui.jsx'
 
-const EMPTY_FILTERS = { q: '', priority: '', assignee: '', deadline: '', blocked: false, overdue: false }
+const EMPTY_FILTERS = { q: '', priority: '', assignee: '', deadline: '', ready: false, blocked: false, overdue: false }
 
 function TaskCard({ task, onOpen, onDragStart }) {
   return (
     <div
-      className={`card task-card border-0 shadow-sm mb-2 ${task.is_blocked ? 'is-blocked' : ''} ${task.is_overdue ? 'is-overdue' : ''}`}
+      className={`card task-card task-card-enter border-0 shadow-sm mb-2 ${task.is_blocked ? 'is-blocked' : ''} ${task.is_overdue ? 'is-overdue' : ''}`}
       draggable
       onDragStart={(e) => onDragStart(e, task)}
       onClick={() => onOpen(task.task_id)}
@@ -54,7 +55,7 @@ function TaskCard({ task, onOpen, onDragStart }) {
   )
 }
 
-export default function BoardView({ project, version, reload, openTask }) {
+export default function BoardView({ project, graph, version, reload, openTask }) {
   const [tasks, setTasks] = useState(null)
   const [filters, setFilters] = useState(EMPTY_FILTERS)
   const [error, setError] = useState(null)
@@ -70,12 +71,17 @@ export default function BoardView({ project, version, reload, openTask }) {
           priority: filters.priority,
           assignee_id: filters.assignee && filters.assignee !== 'none' ? filters.assignee : undefined,
           unassigned: filters.assignee === 'none' ? true : undefined,
+          ready: filters.ready ? true : undefined,
           blocked: filters.blocked ? true : undefined,
           overdue: filters.overdue ? true : undefined,
           due_within: filters.deadline && filters.deadline !== 'none' ? filters.deadline : undefined,
           no_deadline: filters.deadline === 'none' ? true : undefined,
         })
-        .then((t) => alive && setTasks(t))
+        .then((t) => {
+          if (!alive) return
+          const rows = filters.ready ? t.filter((x) => x.status !== 'done' && !x.is_blocked) : t
+          setTasks(rows)
+        })
         .catch((e) => alive && setError(e))
     }, 150)
     return () => {
@@ -97,10 +103,12 @@ export default function BoardView({ project, version, reload, openTask }) {
     const id = Number(e.dataTransfer.getData('text/plain'))
     const task = tasks?.find((t) => t.task_id === id)
     if (!task || task.status === status) return
+    const unblocked = status === 'done' ? newlyUnblockedTasks(id, graph) : []
     try {
       setError(null)
       await api.updateTask(id, { status })
-      toast(`#${id} moved to ${statusInfo(status).label}`)
+      const base = `#${id} moved to ${statusInfo(status).label}`
+      toast(formatUnblockedToast(base, unblocked))
       reload()
     } catch (err) {
       setError(err)
@@ -134,8 +142,13 @@ export default function BoardView({ project, version, reload, openTask }) {
             <option value="30">Due within 30 days</option>
             <option value="none">No deadline</option>
           </select>
+          <input type="checkbox" className="btn-check" id="f-ready" checked={filters.ready}
+            onChange={(e) => setFilters({ ...filters, ready: e.target.checked, blocked: e.target.checked ? false : filters.blocked })} />
+          <label className="btn btn-sm btn-outline-success" htmlFor="f-ready" title="Unblocked open tasks that can be worked on now">
+            <i className="bi bi-unlock me-1" />Ready
+          </label>
           <input type="checkbox" className="btn-check" id="f-blocked" checked={filters.blocked}
-            onChange={(e) => setFilters({ ...filters, blocked: e.target.checked })} />
+            onChange={(e) => setFilters({ ...filters, blocked: e.target.checked, ready: e.target.checked ? false : filters.ready })} />
           <label className="btn btn-sm btn-outline-danger" htmlFor="f-blocked"><i className="bi bi-lock me-1" />Blocked</label>
           <input type="checkbox" className="btn-check" id="f-overdue" checked={filters.overdue}
             onChange={(e) => setFilters({ ...filters, overdue: e.target.checked })} />

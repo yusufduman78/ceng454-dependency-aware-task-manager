@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { api } from '../api.js'
 import { describeHistory, formatDate, formatDateTime, PRIORITIES, STATUSES } from '../lib/format.js'
-import { downstream } from '../lib/graph.js'
+import { downstream, formatUnblockedToast, newlyUnblockedTasks } from '../lib/graph.js'
 import { useConfirm, useToast } from './feedback.jsx'
 import { Avatar, DeadlineText, ErrorAlert, Modal, PriorityBadge, Spinner, StatusBadge } from './ui.jsx'
 
@@ -19,11 +19,25 @@ function TaskLink({ task, onOpen, children }) {
   )
 }
 
-function ImpactPanel({ task }) {
-  const [delay, setDelay] = useState(Math.max(task.days_overdue || 0, 3))
+function ImpactPanel({ task, autoRun = false, onOpenTask }) {
+  const initialDelay = Math.max(task.days_overdue || 0, 3)
+  const [delay, setDelay] = useState(initialDelay)
   const [result, setResult] = useState(null)
   const [error, setError] = useState(null)
-  const [busy, setBusy] = useState(false)
+  const [busy, setBusy] = useState(autoRun)
+
+  useEffect(() => {
+    if (!autoRun) return
+    let alive = true
+    api
+      .impact(task.task_id, initialDelay)
+      .then((res) => alive && setResult(res))
+      .catch((err) => alive && setError(err))
+      .finally(() => alive && setBusy(false))
+    return () => {
+      alive = false
+    }
+  }, [autoRun, task.task_id, initialDelay])
 
   async function run(e) {
     e?.preventDefault()
@@ -73,7 +87,11 @@ function ImpactPanel({ task }) {
               <tbody>
                 {result.affected.map((a) => (
                   <tr key={a.task_id} className={a.misses_deadline ? 'table-danger' : ''}>
-                    <td><span className="text-body-tertiary">#{a.task_id}</span> {a.title}</td>
+                    <td>
+                      <button type="button" className="btn btn-link btn-sm p-0 text-start text-decoration-none" onClick={() => onOpenTask?.(a.task_id)}>
+                        <span className="text-body-tertiary">#{a.task_id}</span> {a.title}
+                      </button>
+                    </td>
                     <td>{a.depth}</td>
                     <td>{formatDate(a.deadline)}</td>
                     <td>{formatDate(a.baseline_finish)}</td>
@@ -116,14 +134,14 @@ function ChainList({ items, onOpen, empty }) {
   )
 }
 
-export default function TaskModal({ taskId, project, graph, onClose, onChanged, onOpenTask }) {
+export default function TaskModal({ taskId, initialTab = 'deps', project, graph, onClose, onChanged, onOpenTask }) {
   const confirm = useConfirm()
   const toast = useToast()
   const [task, setTask] = useState(null)
   const [form, setForm] = useState(null)
   const [baseline, setBaseline] = useState(null)
   const [error, setError] = useState(null)
-  const [tab, setTab] = useState('deps')
+  const [tab, setTab] = useState(['deps', 'impact', 'history'].includes(initialTab) ? initialTab : 'deps')
   const [newPrereq, setNewPrereq] = useState('')
   const [replacePrereq, setReplacePrereq] = useState(null)
   const [busy, setBusy] = useState(false)
@@ -280,7 +298,11 @@ export default function TaskModal({ taskId, project, graph, onClose, onChanged, 
                 <button key={s.value} type="button"
                   className={`btn btn-sm ${task.status === s.value ? `btn-${s.color}` : `btn-outline-${s.color}`}`}
                   disabled={busy || task.status === s.value || (task.is_blocked && s.value !== 'todo')}
-                  onClick={() => act(() => api.updateTask(taskId, { status: s.value }), { message: `Moved to ${s.label}` })}>
+                  onClick={() => {
+                    const unblocked = s.value === 'done' ? newlyUnblockedTasks(taskId, graph) : []
+                    const message = formatUnblockedToast(`Moved to ${s.label}`, unblocked)
+                    act(() => api.updateTask(taskId, { status: s.value }), { message })
+                  }}>
                   <i className={`bi ${s.icon} me-1`} />{s.label}
                 </button>
               ))}
@@ -428,7 +450,7 @@ export default function TaskModal({ taskId, project, graph, onClose, onChanged, 
               </>
             )}
 
-            {tab === 'impact' && <ImpactPanel task={task} />}
+            {tab === 'impact' && <ImpactPanel task={task} autoRun={initialTab === 'impact'} onOpenTask={onOpenTask} />}
 
             {tab === 'history' && (
               <ul className="list-unstyled timeline mb-0">
