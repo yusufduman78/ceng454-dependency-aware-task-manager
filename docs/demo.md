@@ -7,7 +7,7 @@ This script shows the course requirements in about 15 minutes. It uses the demo 
 The reset replaces every table in the database named by `DATABASE_URL` in `backend/.env`.
 
 ```powershell
-docker compose up -d --wait
+docker compose up -d --build --wait
 cd frontend
 $env:VITE_DEMO_ACCOUNTS = 'true'   # lists the demo accounts on the sign-in page
 npm run build
@@ -35,8 +35,9 @@ Deadlines are relative to the day of the reset. The figures below assume the dem
 1. Sign in as `aec`. The home page lists both projects and four open tasks assigned to `aec`, all of them blocked.
 2. Open *CENG454 Course Project*. The board shows 10 tasks. Blocked cards show how many prerequisites they wait for, and *Write PostgreSQL schema* is two days overdue.
 3. Use the filters. *Overdue* leaves one task, and searching `api` leaves *Implement REST API*.
+4. Clear them and turn on *Ready*. It leaves the two tasks that can be worked on now, *#3 Write PostgreSQL schema* and *#6 Build task board UI*: unfinished, with every prerequisite done. Turning on *Blocked* switches *Ready* off and shows the other six open tasks.
 
-The board queries use joins, `EXISTS` subqueries for the blocked flag, and `ILIKE` with escaped wildcards for search.
+The board queries use joins, correlated `count(*)` subqueries for the blocked and ready flags, and `ILIKE` with escaped wildcards for search. *Ready* calls `GET /api/projects/1/tasks?ready=true`.
 
 ## 2. Dependencies and status rules (DML)
 
@@ -56,7 +57,7 @@ The board queries use joins, `EXISTS` subqueries for the blocked flag, and `ILIK
 
 ![The rejected cycle highlighted in the dependency graph](images/cycle-graph.png)
 
-Each dependency write locks the project row before it checks for a cycle, so two requests cannot both pass the check. The `task_dependency_no_cycle` trigger repeats the check for writes that bypass the API. [`test_concurrency.py`](../backend/tests/test_concurrency.py) holds a lock until two writers are waiting, then confirms that exactly one link survives, through the API and through direct inserts.
+Each dependency write locks the project row before it checks for a cycle, so two requests cannot both pass the check. The `task_dependency_no_cycle` trigger repeats the check for writes that bypass the API. [`test_concurrency.py`](../backend/tests/test_concurrency.py) holds a lock until the competing writers are waiting, then confirms that exactly one link survives, through the API and through direct inserts.
 
 In window B, remove the #8 prerequisite from #4 before continuing so the later figures match.
 
@@ -68,12 +69,17 @@ In window B, remove the #8 prerequisite from #4 before continuing so the later f
 
 Replace the link back to #3 the same way before the next step.
 
-## 5. Delay impact and reports
+## 5. Reports, critical path, and delay impact
 
-1. Open #3 and choose *Delay impact*. Enter 10 days and click *Analyze impact*.
-2. All six downstream tasks finish later. *#4 Implement REST API* and *#5 Add role-based access control* move by seven days, #5 ends eight days past its deadline, and *#8 Configure pgAudit logging* moves by five days.
-3. Open the *Reports* tab. The figures count up as the page opens: 20% done (2 of 10, also on the progress gauge), six blocked tasks, one overdue task, and 29 days of remaining work. The donut splits the 10 tasks into 2 done, 2 in progress, and 6 to do, and the critical path appears step by step as 19 days from #3 through #4, #7, and #9 to #10.
-4. *Dependency graph* draws the same chain. *Activity* lists the changes made during the demo.
+1. Open the *Reports* tab. The figures count up as the page opens: 20% done (2 of 10, also on the progress gauge), six blocked tasks, one overdue task, and 29 days of remaining work. The donut splits the 10 tasks into 2 done, 2 in progress, and 6 to do, and the critical path appears step by step as 19 days from #3 through #4, #7, and #9 to #10.
+2. Click *Show in graph* on the critical-path card. The dependency graph highlights the chain *#3 → #4 → #7 → #9 → #10*, and a banner lists it as *Critical path (19 days in sequence)*. Each step in the banner opens its task. *Clear* returns to the normal graph.
+3. Go back to *Reports*. Under overdue tasks, click *Impact* next to *#3 Write PostgreSQL schema*. The task dialog opens on *Delay impact* and runs a default projection right away: the days overdue, but at least 3 days. The slack before the downstream deadlines absorbs a 3-day delay, so none of the six downstream tasks finishes later than its baseline.
+4. Enter 10 days and click *Analyze impact*. All six downstream tasks now finish later. *#4 Implement REST API* and *#5 Add role-based access control* move by seven days, #5 ends eight days past its deadline, and *#8 Configure pgAudit logging* moves by five days.
+5. Open *Dependency graph* and click #3. The selection bar shows its status, its 3-day estimate, an *Overdue* badge, and its upstream and downstream counts. *Analyze delay impact* opens the same projection, and *Open task* opens the dialog.
+6. *Activity* lists the changes made during the demo.
+7. On the board, with the filters cleared, drag #3 to *Done*. The confirmation reads *#3 moved to Done — unblocked #4, #8*, because #3 was the last unfinished prerequisite of both. Drag #3 back to *In progress* before the next step. The API allows this because neither #4 nor #8 has started.
+
+The critical path comes from `GET /api/projects/1/graph`, which returns it with the nodes and edges. Unfinished archived prerequisites stay on the chain because they still block their dependents.
 
 ## 6. Access control
 

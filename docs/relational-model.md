@@ -30,6 +30,8 @@ The application role controls system administration. Project ownership and membe
 
 ## Constraints checked locally
 
+These experiments ran on a local PostgreSQL 18.6 installation. The project itself targets PostgreSQL 16. The backend tests and the upgrade check run the same constraints against the PostgreSQL 16 Docker image in CI ([course report, section 9.2](course-report.md#92-continuous-integration)).
+
 The prototype checks task assignment against a pair of columns.
 
 ```sql
@@ -44,9 +46,9 @@ For dependency links, both foreign keys use the same `project_id` with their res
 
 ## Owner membership experiment
 
-A project creator becomes its owner and a member. The prototype API inserts both rows in one transaction. The current `owner_id` foreign key checks that the user exists. A direct insert in a disposable database confirmed that the current schema allows a project whose owner has no membership row.
+A project creator becomes its owner and a member. The prototype API inserts both rows in one transaction. The prototype's `owner_id` foreign key checked only that the user exists. A direct insert in a disposable database confirmed that the prototype schema allowed a project whose owner has no membership row.
 
-One database option is to keep the current user foreign key and add a second key against the pair in `project_member`.
+One database option is to keep that user foreign key and add a second key against the pair in `project_member`.
 
 ```sql
 ALTER TABLE project

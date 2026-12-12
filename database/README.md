@@ -76,7 +76,7 @@ Administrators create or drop these from the interface. The statements are defin
 
 ## pgAudit
 
-`docker-compose.yml` loads pgAudit with `pgaudit.log = ddl,write,role` and `pgaudit.log_relation = on`, so data changes, role changes, and the administrative `CREATE/DROP VIEW` and `CREATE/DROP INDEX` statements are written to the PostgreSQL log. Parameter values are not logged. To see the entries:
+`docker-compose.yml` loads pgAudit with `pgaudit.log = ddl,write,role` and `pgaudit.log_relation = on`, so data changes and the administrative `CREATE/DROP VIEW` and `CREATE/DROP INDEX` statements are written to the PostgreSQL log. A change to a user's application role is an `UPDATE` on `app_user` and is logged as `WRITE`. The `role` class covers database role statements such as `CREATE ROLE`, and the init script turns auditing off while it creates the `dtm` role, so its password is not logged. Parameter values are not logged. To see the entries:
 
 ```powershell
 docker compose logs db | Select-String "AUDIT: SESSION"

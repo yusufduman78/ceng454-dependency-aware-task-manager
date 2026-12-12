@@ -45,9 +45,10 @@ The full, interactive reference is at `/docs` while the API runs.
 
 ## Notes
 
-- Every request runs its statements in one transaction and commits only if the whole request succeeds. Task changes and their history rows are written together.
+- Each endpoint runs its statements in one transaction and commits only if the whole endpoint succeeds. The session lookup runs first, in its own short transaction. Task changes and their history rows are written together.
+- Pooled connections are pinned to `READ COMMITTED` (`app/db.py`). The project-row locks and the cycle trigger rely on each statement seeing rows committed while it waited.
 - Sessions are random 64-character tokens. `auth_session` stores only their SHA-256 digests. Passwords are hashed with PBKDF2-SHA256 (600,000 iterations) from the standard library. Changing the password signs out the user's other sessions.
 - Every task, dependency, and membership write locks the project row first, so concurrent requests cannot each pass a check and together break a rule, such as creating a cycle. The `task_dependency_no_cycle` trigger also serializes graph writers that bypass the API.
 - Role changes and administrative DDL recheck the caller's role inside the write transaction.
-- Recursive SQL with `UNION` finds the reachable part of the dependency graph. Shortest cycle paths, delay propagation and the critical path are then computed over that small subgraph in Python, which keeps dense graphs fast (enumerating every path in SQL grows exponentially).
+- Recursive SQL with `UNION` finds the reachable part of the dependency graph. Shortest cycle paths, delay propagation and the critical path are then computed over that small subgraph in Python, which keeps dense graphs fast (enumerating every path in SQL grows exponentially). The critical path keeps unfinished archived prerequisites, because they still block their dependents.
 - Administrators can run only the DDL statements in `app/admin_objects.py`. The request names an object from that catalog and no request text reaches the SQL.
