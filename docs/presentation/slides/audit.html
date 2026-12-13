@@ -18,11 +18,11 @@
 <div class="card rise" style="--i:1;border-color:var(--amber);">
 <p class="tag amber">Database · pgAudit</p>
 <h3>Every write and DDL statement</h3>
-<div class="code" style="padding:28px 32px;">
-<p class="cm" style="font-size:24px;">AUDIT: SESSION, … (abridged)</p>
-<p style="font-size:24px;"><span class="hl">DDL</span>,CREATE VIEW,public.report_blocked_tasks</p>
-<p style="font-size:24px;"><span class="hl">DDL</span>,DROP INDEX,idx_task_deadline_open</p>
-<p style="font-size:24px;"><span class="kw">WRITE</span>,INSERT,public.task_dependency</p>
+<div class="code" style="padding:28px 28px;">
+<p class="cm" style="font-size:21px;">AUDIT: SESSION, … (abridged)</p>
+<p style="font-size:21px;"><span class="hl">DDL</span>,CREATE VIEW,VIEW,public.report_blocked_tasks</p>
+<p style="font-size:21px;"><span class="hl">DDL</span>,DROP INDEX,INDEX,public.idx_task_deadline_open</p>
+<p style="font-size:21px;"><span class="kw">WRITE</span>,INSERT,TABLE,public.task_dependency</p>
 </div>
 <p style="font-size:24px;">pgaudit.log = ddl, write, role. Parameter logging is off, so no password hashes or tokens reach the log.</p>
 </div>

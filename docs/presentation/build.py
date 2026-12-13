@@ -1,6 +1,6 @@
 """Join the slide files into one page that shows each slide with its speaker notes.
 
-Run from the repository root: python3 docs/presentation/build.py
+Run from the repository root: python docs/presentation/build.py (or python3)
 """
 
 import json
@@ -46,14 +46,17 @@ addEventListener('resize', fit); addEventListener('DOMContentLoaded', fit);
 
 
 def main():
-    deck = json.loads((HERE / "deck.json").read_text())
+    deck = json.loads((HERE / "deck.json").read_text(encoding="utf-8"))
     parts = []
     for slide_id in deck["order"]:
-        html = (HERE / "slides" / f"{slide_id}.html").read_text()
+        html = (HERE / "slides" / f"{slide_id}.html").read_text(encoding="utf-8")
         notes = re.search(r"<aside>(.*?)</aside>", html, re.S)
         note_html = f'<div class="notes">{notes.group(1).strip()}</div>' if notes else ""
         parts.append(f'<div class="slide">\n{html.strip()}\n{note_html}\n</div>')
-    (HERE / "index.html").write_text(PAGE.format(title=deck["title"], slides="\n".join(parts)))
+    (HERE / "index.html").write_text(
+        PAGE.format(title=deck["title"], slides="\n".join(parts)),
+        encoding="utf-8",
+    )
 
 
 if __name__ == "__main__":
