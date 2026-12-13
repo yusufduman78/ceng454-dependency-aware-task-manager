@@ -77,7 +77,7 @@ addEventListener('resize', fit); addEventListener('DOMContentLoaded', fit);
 <div class="card rise" style="--i:2;">
 <p class="tag amber">Delays</p>
 <h3>Which deadlines slip?</h3>
-<p>A 10-day delay on the schema task moves six downstream tasks, and one ends 8 days late.</p>
+<p>A 10-day delay on the schema task moves six downstream tasks, and #5 ends 8 days late.</p>
 </div>
 </div>
 <p class="lede rise" style="--i:3;color:var(--ink);font-weight:600;">We store projects, members, tasks and prerequisite links in PostgreSQL and answer these questions with SQL.</p>
@@ -98,13 +98,13 @@ addEventListener('resize', fit); addEventListener('DOMContentLoaded', fit);
 <h3>React + Bootstrap</h3>
 <p>Board, task dialog, dependency graph, reports and administration screens.</p>
 </div>
-<x-connector head="end" style="width:72px;color:#9a97c8;border-width:4px;align-self:center;height:4px;"></x-connector>
+<svg aria-hidden="true" width="72" height="28" viewBox="0 0 72 28" fill="none" style="flex:0 0 72px;align-self:center;display:block;"><line x1="8" y1="14" x2="54" y2="14" stroke="#9a97c8" stroke-width="4" stroke-linecap="round"/><polygon points="50,5 66,14 50,23" fill="#9a97c8"/></svg>
 <div class="card rise" style="--i:1;">
 <p class="tag">API</p>
 <h3>FastAPI + psycopg 3</h3>
 <p>Sessions, role and project checks, one transaction per request, handwritten SQL.</p>
 </div>
-<x-connector head="end" style="width:72px;color:#9a97c8;border-width:4px;align-self:center;height:4px;"></x-connector>
+<svg aria-hidden="true" width="72" height="28" viewBox="0 0 72 28" fill="none" style="flex:0 0 72px;align-self:center;display:block;"><line x1="8" y1="14" x2="54" y2="14" stroke="#9a97c8" stroke-width="4" stroke-linecap="round"/><polygon points="50,5 66,14 50,23" fill="#9a97c8"/></svg>
 <div class="card rise" style="--i:2;border-color:var(--accent);">
 <p class="tag">Database</p>
 <h3>PostgreSQL 16 + pgAudit</h3>
@@ -141,7 +141,7 @@ addEventListener('resize', fit); addEventListener('DOMContentLoaded', fit);
 <div class="point rise" style="--i:2;"><h3>Assignees are members</h3><p>Composite foreign key to project_member; removing a member unassigns their tasks.</p></div>
 <div class="point rise" style="--i:3;"><h3>Links stay in one project</h3><p>Both ends of a dependency reference task (project_id, task_id).</p></div>
 <div class="point rise" style="--i:4;"><h3>Completion is consistent</h3><p>CHECK ((status = 'done') = (completed_at IS NOT NULL))</p></div>
-<div class="point danger rise" style="--i:5;"><h3>No cycles</h3><p>The task_dependency_no_cycle trigger runs a recursive reachability check before every insert.</p></div>
+<div class="point danger rise" style="--i:5;"><h3>No cycles</h3><p>The task_dependency_no_cycle trigger runs a recursive reachability check before every insert or update.</p></div>
 </div>
 </div>
 <div class="footer"><p>Dependency-Aware Task Manager</p><p class="pageno"></p></div>
@@ -171,16 +171,16 @@ addEventListener('resize', fit); addEventListener('DOMContentLoaded', fit);
 <p><span class="kw">GROUP BY</span> t.task_id, t.title <span class="kw">ORDER BY</span> depth;</p>
 </div>
 <div class="points" style="flex:1;">
-<div class="point rise" style="--i:1;"><h3>Joins and EXISTS</h3><p>The board’s blocked flag is an EXISTS subquery over unfinished prerequisites.</p></div>
+<div class="point rise" style="--i:1;"><h3>Subqueries and EXISTS</h3><p>Board cards count unfinished prerequisites via correlated count(*) subqueries (Blocked by N / Ready); reports, graph and cycle checks use EXISTS.</p></div>
 <div class="point rise" style="--i:2;"><h3>Recursive CTEs</h3><p>Upstream and downstream chains; UNION visits a shared prerequisite once.</p></div>
 <div class="point rise" style="--i:3;"><h3>Reports</h3><p>count(*) FILTER (WHERE …) for progress and workload; dates against current_date.</p></div>
 <div class="point rise" style="--i:4;"><h3>Search</h3><p>ILIKE with escaped % and _ wildcards.</p></div>
 </div>
 </div>
 <div class="footer"><p>Dependency-Aware Task Manager</p><p class="pageno"></p></div>
-<aside>Speaker: İshak. All reads are handwritten SELECT statements. The key one is the recursive CTE: starting from a task, it follows prerequisite links until there are none left, which gives the full chain the task waits for. UNION, not UNION ALL, keeps a shared prerequisite from being visited twice. The board uses joins and an EXISTS subquery to mark blocked tasks, reports use FILTER aggregates, and search uses ILIKE with the wildcards escaped.</aside>
+<aside>Speaker: İshak. All reads are handwritten SELECT statements. The key one is the recursive CTE: starting from a task, it follows prerequisite links until there are none left, which gives the full chain the task waits for. UNION, not UNION ALL, keeps a shared prerequisite from being visited twice. Board cards use joins and correlated count(*) subqueries to count unfinished prerequisites (open_prerequisite_count) for Blocked by N and Ready badges, while the reports summary, dependency graph and cycle reachability check use EXISTS subqueries. Reports also use FILTER aggregates, and search uses ILIKE with the wildcards escaped.</aside>
 </section>
-<div class="notes">Speaker: İshak. All reads are handwritten SELECT statements. The key one is the recursive CTE: starting from a task, it follows prerequisite links until there are none left, which gives the full chain the task waits for. UNION, not UNION ALL, keeps a shared prerequisite from being visited twice. The board uses joins and an EXISTS subquery to mark blocked tasks, reports use FILTER aggregates, and search uses ILIKE with the wildcards escaped.</div>
+<div class="notes">Speaker: İshak. All reads are handwritten SELECT statements. The key one is the recursive CTE: starting from a task, it follows prerequisite links until there are none left, which gives the full chain the task waits for. UNION, not UNION ALL, keeps a shared prerequisite from being visited twice. Board cards use joins and correlated count(*) subqueries to count unfinished prerequisites (open_prerequisite_count) for Blocked by N and Ready badges, while the reports summary, dependency graph and cycle reachability check use EXISTS subqueries. Reports also use FILTER aggregates, and search uses ILIKE with the wildcards escaped.</div>
 </div>
 <div class="slide">
 <section id="cycle" class="alt">
@@ -190,7 +190,7 @@ addEventListener('resize', fit); addEventListener('DOMContentLoaded', fit);
 </div>
 <div class="split">
 <div class="fade" style="--i:0;display:flex;flex-direction:column;gap:20px;">
-<img class="shot" src="images/rejected-cycle.png" alt="The dependency graph highlighting a rejected link: #8 cannot depend on #4 because a red path already leads from #8 to #4, with the rejected link drawn as a dashed line" style="width:960px;height:426px;object-fit:contain;">
+<img class="shot" src="images/rejected-cycle.png" alt="The dependency graph highlighting a rejected link: #8 cannot depend on #4 because a red path already leads from #8 to #4, with the rejected link drawn as a dashed line" style="width:960px;height:auto;">
 <p style="font-size:24px;">Two users edit at the same time; the second link would close #8 → #4 → #8.</p>
 </div>
 <div class="points" style="flex:1;">
@@ -216,7 +216,7 @@ addEventListener('resize', fit); addEventListener('DOMContentLoaded', fit);
 <div class="point rise" style="--i:1;"><h3>Checked inside the transaction</h3><p>The admin role is rechecked before each statement, and an advisory lock runs DDL one at a time.</p></div>
 <div class="point amber rise" style="--i:2;"><h3>Audited</h3><p>Every CREATE VIEW, DROP VIEW, CREATE INDEX and DROP INDEX lands in the pgAudit log.</p></div>
 </div>
-<img class="shot fade" style="--i:1;width:980px;height:442px;object-fit:contain;" src="images/admin-ddl.png" alt="The Views and indexes admin page: reporting views such as report_project_progress and report_blocked_tasks, each with a CREATE VIEW button, and indexes with CREATE INDEX buttons">
+<img class="shot fade" style="--i:1;width:960px;height:auto;max-height:600px;object-fit:contain;" src="images/admin-ddl.png" alt="The Views and indexes admin page: reporting views such as report_project_progress and report_blocked_tasks, each with a CREATE VIEW button, and indexes with CREATE INDEX buttons">
 </div>
 <div class="footer"><p>Dependency-Aware Task Manager</p><p class="pageno"></p></div>
 <aside>Speaker: Yusuf. The schema itself is handwritten DDL, applied in one transaction when the database is empty. On top of that, administrators can create or drop predefined reporting views and indexes from the interface. The statements come from a fixed catalog, so a request only picks an entry by name and never injects SQL. The role is rechecked inside the transaction, and each statement is recorded by pgAudit.</aside>
@@ -244,11 +244,11 @@ addEventListener('resize', fit); addEventListener('DOMContentLoaded', fit);
 <div class="card rise" style="--i:1;border-color:var(--amber);">
 <p class="tag amber">Database · pgAudit</p>
 <h3>Every write and DDL statement</h3>
-<div class="code" style="padding:28px 32px;">
-<p class="cm" style="font-size:24px;">AUDIT: SESSION, … (abridged)</p>
-<p style="font-size:24px;"><span class="hl">DDL</span>,CREATE VIEW,public.report_blocked_tasks</p>
-<p style="font-size:24px;"><span class="hl">DDL</span>,DROP INDEX,idx_task_deadline_open</p>
-<p style="font-size:24px;"><span class="kw">WRITE</span>,INSERT,public.task_dependency</p>
+<div class="code" style="padding:28px 28px;">
+<p class="cm" style="font-size:21px;">AUDIT: SESSION, … (abridged)</p>
+<p style="font-size:21px;"><span class="hl">DDL</span>,CREATE VIEW,VIEW,public.report_blocked_tasks</p>
+<p style="font-size:21px;"><span class="hl">DDL</span>,DROP INDEX,INDEX,public.idx_task_deadline_open</p>
+<p style="font-size:21px;"><span class="kw">WRITE</span>,INSERT,TABLE,public.task_dependency</p>
 </div>
 <p style="font-size:24px;">pgaudit.log = ddl, write, role. Parameter logging is off, so no password hashes or tokens reach the log.</p>
 </div>
@@ -398,9 +398,9 @@ addEventListener('resize', fit); addEventListener('DOMContentLoaded', fit);
 </div>
 <h3 class="rise" style="--i:6;">Thank you · Questions?</h3>
 <div class="footer"><p>Dependency-Aware Task Manager</p><p class="pageno"></p></div>
-<aside>Switch to the browser (two windows, one private) and the terminal. Short demo path, about 5 minutes: 1) aec: board, Ready/Blocked/Overdue filters. 2) Window A aec opens #8; window B bob adds #8 as prerequisite of #4; back in A link #4: rejected with the cycle, click Show in graph. 3) #3 Delay impact, 10 days; then Reports. 4) bob opens /admin (sent home) and /projects/2 (not a member). 5) admin: Views and indexes, CREATE VIEW on Blocked tasks; terminal: docker compose logs db | grep "AUDIT: SESSION" | tail -n 10. Reset first with reset-db --demo. If time is short, do steps 2 and 5 only.</aside>
+<aside>Switch to the browser (two windows, one private) and the terminal. Short demo path, about 5 minutes: 1) aec: board, Ready/Blocked/Overdue filters. 2) Window A aec opens #8; window B bob adds #8 as prerequisite of #4; back in A link #4: rejected with the cycle, click Show in graph; then in window B as bob remove #8 as a prerequisite of #4 before step 3 so the 19-day critical path and +8d delay numbers match Slide 10. 3) #3 Delay impact, 10 days; then Reports. 4) bob opens /admin (sent home) and /projects/2 (not a member). 5) admin: Views and indexes, CREATE VIEW on Blocked tasks; terminal: docker compose logs db | grep "AUDIT: SESSION" | tail -n 10 (Windows PowerShell: docker compose logs db | Select-String "AUDIT: SESSION" | Select-Object -Last 10). Reset first from backend/ with uv run --locked python -m app.cli reset-db --demo. If time is short, do steps 2 and 5 only.</aside>
 </section>
-<div class="notes">Switch to the browser (two windows, one private) and the terminal. Short demo path, about 5 minutes: 1) aec: board, Ready/Blocked/Overdue filters. 2) Window A aec opens #8; window B bob adds #8 as prerequisite of #4; back in A link #4: rejected with the cycle, click Show in graph. 3) #3 Delay impact, 10 days; then Reports. 4) bob opens /admin (sent home) and /projects/2 (not a member). 5) admin: Views and indexes, CREATE VIEW on Blocked tasks; terminal: docker compose logs db | grep "AUDIT: SESSION" | tail -n 10. Reset first with reset-db --demo. If time is short, do steps 2 and 5 only.</div>
+<div class="notes">Switch to the browser (two windows, one private) and the terminal. Short demo path, about 5 minutes: 1) aec: board, Ready/Blocked/Overdue filters. 2) Window A aec opens #8; window B bob adds #8 as prerequisite of #4; back in A link #4: rejected with the cycle, click Show in graph; then in window B as bob remove #8 as a prerequisite of #4 before step 3 so the 19-day critical path and +8d delay numbers match Slide 10. 3) #3 Delay impact, 10 days; then Reports. 4) bob opens /admin (sent home) and /projects/2 (not a member). 5) admin: Views and indexes, CREATE VIEW on Blocked tasks; terminal: docker compose logs db | grep "AUDIT: SESSION" | tail -n 10 (Windows PowerShell: docker compose logs db | Select-String "AUDIT: SESSION" | Select-Object -Last 10). Reset first from backend/ with uv run --locked python -m app.cli reset-db --demo. If time is short, do steps 2 and 5 only.</div>
 </div>
 </body>
 </html>

@@ -17,7 +17,7 @@
 <div class="point rise" style="--i:2;"><h3>Assignees are members</h3><p>Composite foreign key to project_member; removing a member unassigns their tasks.</p></div>
 <div class="point rise" style="--i:3;"><h3>Links stay in one project</h3><p>Both ends of a dependency reference task (project_id, task_id).</p></div>
 <div class="point rise" style="--i:4;"><h3>Completion is consistent</h3><p>CHECK ((status = 'done') = (completed_at IS NOT NULL))</p></div>
-<div class="point danger rise" style="--i:5;"><h3>No cycles</h3><p>The task_dependency_no_cycle trigger runs a recursive reachability check before every insert.</p></div>
+<div class="point danger rise" style="--i:5;"><h3>No cycles</h3><p>The task_dependency_no_cycle trigger runs a recursive reachability check before every insert or update.</p></div>
 </div>
 </div>
 <div class="footer"><p>Dependency-Aware Task Manager</p><p class="pageno"></p></div>
