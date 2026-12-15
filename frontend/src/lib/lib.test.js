@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { criticalPathLinks, cycleLinks, downstream, formatUnblockedToast, layoutGraph, newlyUnblockedTasks, parseCycleParam, routePath, upstream } from './graph.js'
+import { criticalPathLinks, cycleLinks, downstream, formatUnblockedToast, formatWaitingFor, openPrerequisites, layoutGraph, newlyUnblockedTasks, parseCycleParam, routePath, upstream } from './graph.js'
 import { daysUntil, describeHistory, relativeDeadline } from './format.js'
 
 const nodes = [1, 2, 3, 4, 5].map((task_id) => ({ task_id }))
@@ -179,5 +179,27 @@ describe('newlyUnblockedTasks', () => {
         { task_id: 6 },
       ]),
     ).toBe('#1 moved to Done — unblocked 4 tasks (#3, #4, #5, +1 more)')
+  })
+})
+
+describe('openPrerequisites', () => {
+  const graph = {
+    nodes: [
+      { task_id: 1, title: 'Schema', status: 'done' },
+      { task_id: 2, title: 'API', status: 'in_progress' },
+      { task_id: 3, title: 'Auth', status: 'todo' },
+      { task_id: 5, title: 'Reports', status: 'todo' },
+    ],
+    edges: [{ source: 3, target: 5 }, { source: 1, target: 5 }, { source: 2, target: 5 }],
+  }
+
+  it('lists only unfinished direct prerequisites, by id', () => {
+    expect(openPrerequisites(5, graph)).toEqual([{ task_id: 2, title: 'API' }, { task_id: 3, title: 'Auth' }])
+    expect(openPrerequisites(1, graph)).toEqual([])
+  })
+
+  it('names the prerequisites to finish first', () => {
+    expect(formatWaitingFor(5, [{ task_id: 3, title: 'Auth' }], 1)).toBe('#5 is waiting for #3 Auth. Finish it first.')
+    expect(formatWaitingFor(5, [], 2)).toBe('#5 is waiting for 2 unfinished prerequisites')
   })
 })

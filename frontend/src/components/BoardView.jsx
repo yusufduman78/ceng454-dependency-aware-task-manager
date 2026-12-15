@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { api } from '../api.js'
 import { PRIORITIES, STATUSES, plural, statusInfo } from '../lib/format.js'
-import { formatUnblockedToast, newlyUnblockedTasks } from '../lib/graph.js'
+import { formatUnblockedToast, formatWaitingFor, newlyUnblockedTasks, openPrerequisites } from '../lib/graph.js'
 import { useToast } from './feedback.jsx'
 import { Avatar, DeadlineText, ErrorAlert, PriorityBadge, Spinner, useHotkey } from './ui.jsx'
 
@@ -24,10 +24,10 @@ function readFilters(params) {
 // A blocked task can only stay in To do until its prerequisites are done.
 const canMove = (task, status) => !task.is_blocked || status === 'todo'
 
-function TaskCard({ task, onOpen, onDragStart, onDragEnd }) {
+function TaskCard({ task, onOpen, onDragStart, onDragEnd, isBlocker }) {
   return (
     <div
-      className={`card task-card task-card-enter border-0 shadow-sm mb-2 ${task.is_blocked ? 'is-blocked' : ''} ${task.is_overdue ? 'is-overdue' : ''}`}
+      className={`card task-card task-card-enter border-0 shadow-sm mb-2 ${task.is_blocked ? 'is-blocked' : ''} ${task.is_overdue ? 'is-overdue' : ''} ${isBlocker ? 'is-blocker' : ''}`}
       draggable
       onDragStart={(e) => onDragStart(e, task)}
       onDragEnd={onDragEnd}
@@ -39,6 +39,9 @@ function TaskCard({ task, onOpen, onDragStart, onDragEnd }) {
       <div className="card-body p-3">
         <div className="d-flex justify-content-between align-items-start gap-2 mb-1">
           <span className="small text-body-tertiary">#{task.task_id}</span>
+          {isBlocker && (
+            <span className="badge blocker-badge me-auto"><i className="bi bi-exclamation-circle me-1" />Finish first</span>
+          )}
           <PriorityBadge priority={task.priority} />
         </div>
         <div className={`fw-semibold mb-2 ${task.status === 'done' ? 'text-decoration-line-through text-body-secondary' : ''}`}>
@@ -127,6 +130,9 @@ export default function BoardView({ project, graph, version, reload, openTask })
   }, [project.project_id, filters, version])
 
   const filtered = JSON.stringify(filters) !== JSON.stringify(EMPTY_FILTERS)
+  // While a blocked card is dragged, name and highlight the prerequisites to finish first.
+  const blockers = dragging?.is_blocked ? openPrerequisites(dragging.task_id, graph) : []
+  const blockerIds = new Set(blockers.map((b) => b.task_id))
 
   function onDragStart(e, task) {
     e.dataTransfer.setData('text/plain', String(task.task_id))
@@ -147,7 +153,7 @@ export default function BoardView({ project, graph, version, reload, openTask })
     const task = tasks?.find((t) => t.task_id === id)
     if (!task || task.status === status) return
     if (!canMove(task, status)) {
-      toast(`#${id} is waiting for ${plural(task.open_prerequisite_count, 'unfinished prerequisite')}`, 'warning')
+      toast(formatWaitingFor(id, openPrerequisites(id, graph), task.open_prerequisite_count), 'warning')
       return
     }
     const unblocked = status === 'done' ? newlyUnblockedTasks(id, graph) : []
@@ -244,9 +250,17 @@ export default function BoardView({ project, graph, version, reload, openTask })
                     <div className="drop-hint small text-danger-emphasis text-center rounded-2 py-2 mb-2">
                       <i className="bi bi-lock-fill me-1" />
                       #{dragging.task_id} is waiting for {plural(dragging.open_prerequisite_count, 'prerequisite')}
+                      {blockers.length > 0 && (
+                        <div className="mt-1">
+                          Finish first: {blockers.map((b) => `#${b.task_id} ${b.title}`).join(', ')}
+                        </div>
+                      )}
                     </div>
                   )}
-                  {col.map((t) => <TaskCard key={t.task_id} task={t} onOpen={openTask} onDragStart={onDragStart} onDragEnd={onDragEnd} />)}
+                  {col.map((t) => (
+                    <TaskCard key={t.task_id} task={t} onOpen={openTask} onDragStart={onDragStart} onDragEnd={onDragEnd}
+                      isBlocker={blockerIds.has(t.task_id)} />
+                  ))}
                   {col.length === 0 && (
                     <div className="text-center small text-body-tertiary py-4">{filtered ? 'No matching tasks' : 'No tasks'}</div>
                   )}
