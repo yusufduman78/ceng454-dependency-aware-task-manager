@@ -61,6 +61,16 @@
 /* filter, not opacity: the cards' entry animation holds opacity at 1. */
 .board-column.drop-denied .task-card { filter: opacity(.55); }
 .drop-hint { background: #fde8ea; }
+.task-card.is-blocker,
+.board-column.drop-denied .task-card.is-blocker {
+  filter: none;
+  border-left-color: #f59f00 !important;
+  box-shadow: 0 0 0 2px #f59f00, 0 .5rem 1rem rgba(245, 159, 0, .25) !important;
+  animation: blocker-pulse 1.2s ease-in-out infinite;
+}
+.blocker-badge { background: #fff3bf; color: #7a4a00; border: 1px solid #f59f00; }
+@keyframes blocker-pulse { 50% { box-shadow: 0 0 0 4px rgba(245, 159, 0, .55), 0 .5rem 1rem rgba(245, 159, 0, .25); } }
+@media (prefers-reduced-motion: reduce) { .task-card.is-blocker { animation: none; } }
 .task-card { cursor: pointer; border-radius: .6rem; border-left: 4px solid transparent !important; transition: box-shadow .1s; }
 .task-card:hover { box-shadow: 0 .35rem .8rem rgba(0, 0, 0, .1) !important; }
 .task-card.is-blocked { border-left-color: #dc3545 !important; }

@@ -264,3 +264,27 @@ export function formatUnblockedToast(baseMessage, unblocked) {
   const preview = unblocked.slice(0, 3).map((t) => `#${t.task_id}`).join(', ')
   return `${baseMessage} — unblocked ${unblocked.length} tasks (${preview}, +${unblocked.length - 3} more)`
 }
+
+/** Unfinished direct prerequisites of `taskId` in `graph`, ordered by id. */
+export function openPrerequisites(taskId, graph) {
+  if (!graph?.nodes?.length || !graph?.edges?.length) return []
+  const byId = new Map(graph.nodes.map((n) => [n.task_id, n]))
+  return graph.edges
+    .filter((e) => e.target === taskId)
+    .map((e) => byId.get(e.source))
+    .filter((p) => p && p.status !== 'done' && !p.archived_at)
+    .map((p) => ({ task_id: p.task_id, title: p.title }))
+    .sort((a, b) => a.task_id - b.task_id)
+}
+
+/** Joins task numbers as "#4", "#4 and #6", or "#2, #4 and #6". */
+export function joinTaskNumbers(tasks) {
+  const labels = tasks.map((t) => `#${t.task_id}`)
+  return labels.length > 1 ? `${labels.slice(0, -1).join(', ')} and ${labels.at(-1)}` : labels.join('')
+}
+
+/** Names the prerequisites to finish first, falling back to a count. */
+export function formatWaitingFor(taskId, prerequisites, count) {
+  if (!prerequisites.length) return `#${taskId} is waiting for ${count} unfinished prerequisite${count === 1 ? '' : 's'}`
+  return `#${taskId} is waiting for ${count} unfinished prerequisite${count === 1 ? '' : 's'}. Finish first ${joinTaskNumbers(prerequisites)}`
+}
