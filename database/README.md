@@ -7,6 +7,7 @@ PostgreSQL schema, integrity constraints, and the Docker image with pgAudit.
 | [`schema.sql`](schema.sql) | Core tables, constraints, indexes, and the `updated_at` trigger |
 | [`auth-schema.sql`](auth-schema.sql) | `auth_session`, which stores SHA-256 digests of session tokens |
 | [`workflow-schema.sql`](workflow-schema.sql) | Owner membership key and the `task_dependency_no_cycle` trigger |
+| [`queries.sql`](queries.sql) | Every SQL statement of the project in one file for the course submission: schema, admin views and indexes, each API query with its parameters, and maintenance statements. Running it on an empty database checks every statement and rolls back. |
 | [`reset.sql`](reset.sql) | Drops every application table. Used only by `reset-db` and the tests. |
 | [`migrations/`](migrations/) | Upgrades for databases created by earlier versions |
 | [`checks/upgrade.sh`](checks/upgrade.sh) | Upgrades databases from earlier versions and compares them with a fresh one |
