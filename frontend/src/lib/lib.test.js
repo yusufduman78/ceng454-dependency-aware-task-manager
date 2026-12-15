@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { criticalPathLinks, cycleLinks, downstream, formatUnblockedToast, formatWaitingFor, openPrerequisites, layoutGraph, newlyUnblockedTasks, parseCycleParam, routePath, upstream } from './graph.js'
+import { criticalPathLinks, cycleLinks, downstream, formatUnblockedToast, formatWaitingFor, joinTaskNumbers, openPrerequisites, layoutGraph, newlyUnblockedTasks, parseCycleParam, routePath, upstream } from './graph.js'
 import { daysUntil, describeHistory, relativeDeadline } from './format.js'
 
 const nodes = [1, 2, 3, 4, 5].map((task_id) => ({ task_id }))
@@ -199,7 +199,9 @@ describe('openPrerequisites', () => {
   })
 
   it('names the prerequisites to finish first', () => {
-    expect(formatWaitingFor(5, [{ task_id: 3, title: 'Auth' }], 1)).toBe('#5 is waiting for #3 Auth. Finish it first.')
+    expect(formatWaitingFor(5, [{ task_id: 3 }], 1)).toBe('#5 is waiting for 1 unfinished prerequisite. Finish first #3')
+    expect(joinTaskNumbers([{ task_id: 4 }, { task_id: 6 }])).toBe('#4 and #6')
+    expect(joinTaskNumbers([{ task_id: 2 }, { task_id: 4 }, { task_id: 6 }])).toBe('#2, #4 and #6')
     expect(formatWaitingFor(5, [], 2)).toBe('#5 is waiting for 2 unfinished prerequisites')
   })
 })

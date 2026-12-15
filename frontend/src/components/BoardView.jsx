@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { api } from '../api.js'
 import { PRIORITIES, STATUSES, plural, statusInfo } from '../lib/format.js'
-import { formatUnblockedToast, formatWaitingFor, newlyUnblockedTasks, openPrerequisites } from '../lib/graph.js'
+import { formatUnblockedToast, formatWaitingFor, joinTaskNumbers, newlyUnblockedTasks, openPrerequisites } from '../lib/graph.js'
 import { useToast } from './feedback.jsx'
 import { Avatar, DeadlineText, ErrorAlert, PriorityBadge, Spinner, useHotkey } from './ui.jsx'
 
@@ -252,7 +252,7 @@ export default function BoardView({ project, graph, version, reload, openTask })
                       #{dragging.task_id} is waiting for {plural(dragging.open_prerequisite_count, 'prerequisite')}
                       {blockers.length > 0 && (
                         <div className="mt-1">
-                          Finish first: {blockers.map((b) => `#${b.task_id} ${b.title}`).join(', ')}
+                          Finish first {joinTaskNumbers(blockers)}
                         </div>
                       )}
                     </div>

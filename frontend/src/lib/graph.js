@@ -277,9 +277,14 @@ export function openPrerequisites(taskId, graph) {
     .sort((a, b) => a.task_id - b.task_id)
 }
 
+/** Joins task numbers as "#4", "#4 and #6", or "#2, #4 and #6". */
+export function joinTaskNumbers(tasks) {
+  const labels = tasks.map((t) => `#${t.task_id}`)
+  return labels.length > 1 ? `${labels.slice(0, -1).join(', ')} and ${labels.at(-1)}` : labels.join('')
+}
+
 /** Names the prerequisites to finish first, falling back to a count. */
 export function formatWaitingFor(taskId, prerequisites, count) {
   if (!prerequisites.length) return `#${taskId} is waiting for ${count} unfinished prerequisite${count === 1 ? '' : 's'}`
-  const labels = prerequisites.map((p) => `#${p.task_id} ${p.title}`).join(', ')
-  return `#${taskId} is waiting for ${labels}. Finish ${prerequisites.length === 1 ? 'it' : 'them'} first.`
+  return `#${taskId} is waiting for ${count} unfinished prerequisite${count === 1 ? '' : 's'}. Finish first ${joinTaskNumbers(prerequisites)}`
 }
