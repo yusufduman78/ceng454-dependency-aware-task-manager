@@ -27,7 +27,7 @@ const canMove = (task, status) => !task.is_blocked || status === 'todo'
 function TaskCard({ task, onOpen, onDragStart, onDragEnd, isBlocker }) {
   return (
     <div
-      className={`card task-card task-card-enter border-0 shadow-sm mb-2 ${task.is_blocked ? 'is-blocked' : ''} ${task.is_overdue ? 'is-overdue' : ''} ${isBlocker ? 'is-blocker' : ''}`}
+      className={`card task-card task-card-enter border-0 shadow-sm mb-2 ${task.is_blocked ? 'is-blocked' : ''} ${task.is_overdue ? 'is-overdue' : ''} ${task.status === 'done' ? 'is-done' : ''} ${isBlocker ? 'is-blocker' : ''}`}
       draggable
       onDragStart={(e) => onDragStart(e, task)}
       onDragEnd={onDragEnd}
@@ -38,32 +38,32 @@ function TaskCard({ task, onOpen, onDragStart, onDragEnd, isBlocker }) {
     >
       <div className="card-body p-3">
         <div className="d-flex justify-content-between align-items-start gap-2 mb-1">
-          <span className="small text-body-tertiary">#{task.task_id}</span>
+          <span className="task-num">#{task.task_id}</span>
           {isBlocker && (
             <span className="badge blocker-badge me-auto"><i className="bi bi-exclamation-circle me-1" />Finish first</span>
           )}
           <PriorityBadge priority={task.priority} />
         </div>
-        <div className={`fw-semibold mb-2 ${task.status === 'done' ? 'text-decoration-line-through text-body-secondary' : ''}`}>
+        <div className="task-title fw-semibold mb-2">
           {task.title}
         </div>
         <div className="d-flex flex-wrap gap-1 mb-2">
           {task.is_blocked && (
-            <span className="badge text-bg-danger-subtle border border-danger-subtle text-danger-emphasis"
+            <span className="tag tag-blocked"
               title={`Waiting for ${plural(task.open_prerequisite_count, 'unfinished prerequisite')}`}>
-              <i className="bi bi-lock-fill me-1" />
+              <i className="bi bi-lock-fill" />
               Blocked by {task.open_prerequisite_count}
             </span>
           )}
           {task.prerequisite_count > 0 && !task.is_blocked && task.status !== 'done' && (
-            <span className="badge text-bg-success-subtle text-success-emphasis" title="All prerequisites are done">
-              <i className="bi bi-unlock me-1" />
+            <span className="tag tag-ready" title="All prerequisites are done">
+              <i className="bi bi-unlock" />
               Ready
             </span>
           )}
           {task.dependent_count > 0 && (
-            <span className="badge text-bg-light border text-body-secondary" title="Tasks waiting on this one">
-              <i className="bi bi-diagram-2 me-1" />
+            <span className="tag tag-waiting" title="Tasks waiting on this one">
+              <i className="bi bi-diagram-2" />
               {task.dependent_count} waiting
             </span>
           )}
@@ -172,7 +172,7 @@ export default function BoardView({ project, graph, version, reload, openTask })
 
   return (
     <>
-      <div className="card border-0 shadow-sm mb-3">
+      <div className="card filter-bar border-0 shadow-sm mb-3">
         <div className="card-body py-2 d-flex flex-wrap align-items-center gap-2">
           <div className="input-group input-group-sm" style={{ maxWidth: 260 }}>
             <span className="input-group-text"><i className="bi bi-search" /></span>
@@ -239,12 +239,12 @@ export default function BoardView({ project, graph, version, reload, openTask })
                   onDrop={(e) => onDrop(e, s.value)}
                   data-status={s.value}
                 >
-                  <div className="d-flex align-items-center justify-content-between px-2 py-1 mb-2">
-                    <span className="fw-semibold">
-                      <i className={`bi ${s.icon} text-${s.color} me-2`} />
+                  <div className="column-head d-flex align-items-center justify-content-between px-2 pb-1 mb-2">
+                    <span className="fw-semibold d-flex align-items-center gap-2">
+                      <span className="column-dot" aria-hidden="true" />
                       {s.label}
                     </span>
-                    <span className="badge text-bg-light border">{col.length}</span>
+                    <span className="count-pill">{col.length}</span>
                   </div>
                   {denied && (
                     <div className="drop-hint small text-danger-emphasis text-center rounded-2 py-2 mb-2">

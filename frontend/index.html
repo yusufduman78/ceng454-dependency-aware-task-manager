@@ -4,7 +4,17 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <meta name="theme-color" content="#f4f2ed" />
     <title>Dependency-Aware Task Manager</title>
+    <!-- Apply the saved or system color theme before the first paint (see src/theme.jsx). -->
+    <script>
+      (function () {
+        var t = null
+        try { t = localStorage.getItem('dtm-theme') } catch (e) {}
+        if (t !== 'light' && t !== 'dark') t = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+        document.documentElement.setAttribute('data-bs-theme', t)
+      })()
+    </script>
   </head>
   <body>
     <div id="root"></div>

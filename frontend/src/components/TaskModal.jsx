@@ -296,7 +296,7 @@ export default function TaskModal({ taskId, initialTab = 'deps', project, graph,
             <div className="btn-group w-100 mb-3" role="group" aria-label="Change status">
               {STATUSES.map((s) => (
                 <button key={s.value} type="button"
-                  className={`btn btn-sm ${task.status === s.value ? `btn-${s.color}` : `btn-outline-${s.color}`}`}
+                  className={`btn btn-sm status-btn status-${s.value} ${task.status === s.value ? 'current' : ''}`}
                   disabled={busy || task.status === s.value || (task.is_blocked && s.value !== 'todo')}
                   onClick={() => {
                     const unblocked = s.value === 'done' ? newlyUnblockedTasks(taskId, graph) : []

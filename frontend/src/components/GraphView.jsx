@@ -144,7 +144,7 @@ export default function GraphView({ project, graph, version, openTask, reload })
           {critical && (
             <button
               type="button"
-              className={`btn btn-sm ${criticalActive ? 'btn-warning text-dark fw-semibold' : 'btn-outline-secondary'}`}
+              className={`btn btn-sm ${criticalActive ? 'btn-critical fw-semibold' : 'btn-outline-secondary'}`}
               onClick={toggleCritical}
               aria-pressed={criticalActive}
             >
@@ -168,7 +168,7 @@ export default function GraphView({ project, graph, version, openTask, reload })
           </div>
         )}
         {criticalActive && (
-          <div className="alert alert-warning d-flex flex-wrap align-items-center gap-2 py-2 small" role="status">
+          <div className="alert alert-critical d-flex flex-wrap align-items-center gap-2 py-2 small" role="status">
             <i className="bi bi-signpost-split" />
             <div className="flex-grow-1">
               <span className="fw-semibold">Critical path ({plural(critical.total_days, 'day')} in sequence):</span>{' '}
@@ -218,10 +218,10 @@ export default function GraphView({ project, graph, version, openTask, reload })
                 <path d="M 0 0 L 10 5 L 0 10 z" fill="context-stroke" />
               </marker>
               <marker id="arrow-cycle" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-                <path d="M 0 0 L 10 5 L 0 10 z" fill="#dc3545" />
+                <path d="M 0 0 L 10 5 L 0 10 z" className="marker-cycle" />
               </marker>
               <marker id="arrow-critical" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-                <path d="M 0 0 L 10 5 L 0 10 z" fill="#d97706" />
+                <path d="M 0 0 L 10 5 L 0 10 z" className="marker-critical" />
               </marker>
             </defs>
             {layout.routes.map((r) => {

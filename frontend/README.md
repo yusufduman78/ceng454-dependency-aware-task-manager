@@ -2,6 +2,8 @@
 
 React and Bootstrap interface: home page with your tasks, task board, task details and dependencies, dependency graph, reports, activity feed, and administration.
 
+The interface has a light and a dark theme. It follows the operating system setting until the user picks one with the sun/moon button in the header, and the choice is kept in the browser. Colors carry meaning in the same way on every page: slate for to do, blue for in progress, green for done or ready, red for blocked, orange for overdue, and amber for the critical path. The palette is defined once, for both themes, at the top of [`src/styles.css`](src/styles.css).
+
 ```powershell
 npm install
 npm run dev      # http://localhost:5173, forwards /api to http://127.0.0.1:8000

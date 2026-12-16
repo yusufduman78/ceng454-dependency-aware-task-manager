@@ -68,9 +68,9 @@ function MyTasks() {
     <div className="card border-0 shadow-sm h-100">
       <div className="card-header bg-transparent d-flex align-items-center gap-2">
         <span className="fw-semibold"><i className="bi bi-person-check me-2" />My open tasks</span>
-        {tasks && <span className="badge text-bg-light border">{tasks.length}</span>}
-        {overdue > 0 && <span className="badge text-bg-danger ms-auto">{overdue} overdue</span>}
-        {blocked > 0 && <span className={`badge text-bg-secondary ${overdue ? '' : 'ms-auto'}`}>{blocked} blocked</span>}
+        {tasks && <span className="count-pill">{tasks.length}</span>}
+        {overdue > 0 && <span className="tag tag-overdue ms-auto"><i className="bi bi-alarm" />{overdue} overdue</span>}
+        {blocked > 0 && <span className={`tag tag-blocked ${overdue ? '' : 'ms-auto'}`}><i className="bi bi-lock-fill" />{blocked} blocked</span>}
       </div>
       <ErrorAlert error={error} />
       {!tasks && !error && <Spinner />}
@@ -80,7 +80,7 @@ function MyTasks() {
       {tasks && tasks.length > 0 && (
         <ul className="list-group list-group-flush my-tasks">
           {tasks.map((t) => (
-            <li key={t.task_id} className="list-group-item">
+            <li key={t.task_id} className={`list-group-item ${t.is_blocked ? 'is-blocked' : ''}`}>
               <Link to={`/projects/${t.project_id}?task=${t.task_id}`} className="text-reset text-decoration-none d-block">
                 <div className="d-flex justify-content-between gap-2">
                   <span className="fw-semibold">
@@ -118,7 +118,7 @@ export default function ProjectsPage() {
     <>
       <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
         <div>
-          <h1 className="h3 mb-0">Welcome, {user.full_name.split(' ')[0]}</h1>
+          <h1 className="h3 mb-1">Welcome, {user.full_name.split(' ')[0]}</h1>
           <div className="text-body-secondary small">Your projects and the work assigned to you</div>
         </div>
         <button className="btn btn-primary" onClick={() => setCreating(true)}>
@@ -127,8 +127,8 @@ export default function ProjectsPage() {
       </div>
       <div className="row g-4">
         <div className="col-12 col-xl-8 order-2 order-xl-1">
-          <h2 className="h6 text-uppercase text-body-secondary fw-semibold mb-3">
-            <i className="bi bi-folder2-open me-1" />Projects {projects && `(${projects.length})`}
+          <h2 className="page-eyebrow mb-3">
+            Projects {projects && `(${projects.length})`}
           </h2>
           <ErrorAlert error={error} />
           {!projects && !error && <Spinner />}
@@ -155,15 +155,15 @@ export default function ProjectsPage() {
                         <span className="text-body-secondary">Progress</span>
                         <span className="fw-semibold">{pct}%</span>
                       </div>
-                      <div className="progress mb-3" style={{ height: 6 }} role="progressbar" aria-label="Progress"
+                      <div className="split-bar mb-3" role="progressbar" aria-label="Progress"
                         aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
-                        <div className="progress-bar bg-success" style={{ width: `${pct}%` }} />
+                        <span className="sb-done" style={{ width: `${pct}%` }} />
                       </div>
                       <div className="d-flex flex-wrap gap-3 small text-body-secondary">
                         <span><i className="bi bi-check2-square me-1" />{p.done_count}/{p.task_count} done</span>
                         <span><i className="bi bi-people me-1" />{plural(p.member_count, 'member')}</span>
                         {p.overdue_count > 0 && (
-                          <span className="text-danger"><i className="bi bi-alarm me-1" />{p.overdue_count} overdue</span>
+                          <span className="text-warning-emphasis fw-semibold"><i className="bi bi-alarm me-1" />{p.overdue_count} overdue</span>
                         )}
                       </div>
                     </div>

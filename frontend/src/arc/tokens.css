@@ -3,19 +3,19 @@
  * app's Bootstrap palette. Only the tokens these components use are defined.
  */
 :root {
-  --surface: #fff;
-  --surface-muted: #f1f3f9;
+  /* Colors come from the app theme in styles.css, so they follow light and dark mode. */
+  --surface-muted: var(--sunken);
   --foreground: var(--bs-body-color);
   --text-secondary: var(--bs-secondary-color);
-  --text-muted: #6c757d;
-  --border: #e3e6ef;
-  --border-strong: #c9cedc;
+  --text-muted: var(--ink-3);
+  --border: var(--line);
+  --border-strong: var(--line-strong);
 
-  --accent: #4f46e5;
-  --accent-strong: #3730a3;
-  --success: #198754;
-  --warning: #e8a300;
-  --danger: #dc3545;
+  --accent: var(--progress);
+  --accent-strong: var(--brand);
+  --success: var(--done);
+  --warning: var(--overdue);
+  --danger: var(--blocked);
 
   --font-display: var(--bs-body-font-family);
   --font-body: var(--bs-body-font-family);
