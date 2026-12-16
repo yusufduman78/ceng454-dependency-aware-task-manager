@@ -1,6 +1,11 @@
 """Demo data so the prototype has something to show right after setup.
 
 Deadlines are relative to today, so overdue and upcoming reports stay meaningful.
+
+*CENG454 Course Project* carries the figures in ``docs/demo.md``. The other data
+lets the demo show every role without changing those figures: ``emre`` belongs to
+no project so a project owner can add him, and the *Sandbox* project is the place
+to remove a member, transfer ownership, and delete a project.
 """
 
 from __future__ import annotations
@@ -19,6 +24,7 @@ USERS = [
     ("bob", "Bob Builder", "regular"),
     ("carol", "Carol Chen", "regular"),
     ("dave", "Dave Diaz", "regular"),
+    ("emre", "Emre Yılmaz", "regular"),
 ]
 
 # (key, title, status, priority, assignee, deadline offset in days, estimate, prerequisites)
@@ -43,6 +49,28 @@ MOBILE_TASKS = [
 ]
 
 
+SANDBOX_TASKS = [
+    ("theme", "Pick a site theme", "done", "low", "carol", -3, 1, []),
+    ("home", "Write the home page", "in_progress", "medium", "dave", 3, 2, ["theme"]),
+    ("publish", "Publish the site", "todo", "medium", None, 7, 1, ["home"]),
+]
+
+# Archived in the Sandbox project. The dependency graph also draws archived
+# tasks, so keeping it out of *CENG454 Course Project* leaves that graph as is.
+ARCHIVED_TASK = ("mongo", "Evaluate MongoDB as the database", "todo", "low", None, 30, 2, [])
+
+# (task key, user, field, old value, new value): earlier edits for the activity feed.
+COURSE_HISTORY = [
+    ("req", "aec", "status", "todo", "in_progress"),
+    ("req", "aec", "status", "in_progress", "done"),
+    ("er", "bob", "status", "in_progress", "done"),
+    ("schema", "aec", "assignee", None, "bob"),
+    ("schema", "bob", "status", "todo", "in_progress"),
+    ("ui", "carol", "status", "todo", "in_progress"),
+    ("test", "aec", "priority", "medium", "high"),
+]
+
+
 def seed(conn: psycopg.Connection) -> None:
     pw = hash_password(DEMO_PASSWORD)
     ids: dict[str, int] = {}
@@ -56,7 +84,7 @@ def seed(conn: psycopg.Connection) -> None:
         ).fetchone()
         ids[username] = row["user_id"]
 
-    _project(
+    course = _project(
         conn,
         ids,
         "CENG454 Course Project",
@@ -75,8 +103,37 @@ def seed(conn: psycopg.Connection) -> None:
         tasks=MOBILE_TASKS,
     )
 
+    # Added after both projects so the IDs above stay the same as before.
+    for key, username, field, old, new in COURSE_HISTORY:
+        _change(conn, course["tasks"][key], ids[username], field, old, new)
 
-def _project(conn, ids, name, description, *, owner, members, tasks) -> None:
+    sandbox = _project(
+        conn,
+        ids,
+        "Sandbox: Course Website",
+        "Practice project for membership and ownership changes. Safe to delete.",
+        owner="aec",
+        members=["dave", "carol"],
+        tasks=SANDBOX_TASKS,
+    )
+    archived = _tasks(conn, ids, sandbox["project_id"], "aec", [ARCHIVED_TASK])["mongo"]
+    archived_at = conn.execute(
+        "UPDATE task SET archived_at = now() WHERE task_id = %s RETURNING archived_at", (archived,)
+    ).fetchone()["archived_at"]
+    _change(conn, archived, ids["aec"], "archived_at", None, archived_at.isoformat())
+
+
+def _change(conn, task_id, user_id, field, old, new) -> None:
+    conn.execute(
+        """
+        INSERT INTO task_history (task_id, changed_by, change_type, field_name, old_value, new_value)
+        VALUES (%s, %s, 'updated', %s, %s, %s)
+        """,
+        (task_id, user_id, field, old, new),
+    )
+
+
+def _project(conn, ids, name, description, *, owner, members, tasks) -> dict:
     project_id = conn.execute(
         "INSERT INTO project (name, description, owner_id) VALUES (%s, %s, %s) RETURNING project_id",
         (name, description, ids[owner]),
@@ -86,6 +143,10 @@ def _project(conn, ids, name, description, *, owner, members, tasks) -> None:
             "INSERT INTO project_member (project_id, user_id) VALUES (%s, %s)",
             (project_id, ids[username]),
         )
+    return {"project_id": project_id, "tasks": _tasks(conn, ids, project_id, owner, tasks)}
+
+
+def _tasks(conn, ids, project_id, owner, tasks) -> dict[str, int]:
     today = conn.execute("SELECT current_date AS d").fetchone()["d"]
     task_ids: dict[str, int] = {}
     for key, title, status, priority, assignee, offset, estimate, _ in tasks:
@@ -126,3 +187,4 @@ def _project(conn, ids, name, description, *, owner, members, tasks) -> None:
                 """,
                 (project_id, task_ids[key], task_ids[prereq], ids[owner]),
             )
+    return task_ids

@@ -1174,7 +1174,8 @@ SELECT EXISTS (SELECT 1 FROM pg_constraint
 
 -- -----------------------------------------------------------------------------
 -- 4.3 Demo data                                       backend/app/seed.py
--- Five users, two projects with members, tasks, history and dependencies.
+-- Six users (one in no project) and three projects with members, tasks,
+-- history and dependencies; the third is a sandbox with one archived task.
 -- Deadlines are relative to today. Uses add_project_member (3.4) and
 -- insert_dependency (3.6) as well.
 -- -----------------------------------------------------------------------------
@@ -1201,6 +1202,17 @@ RETURNING task_id;
 PREPARE seed_task_created(bigint, bigint, text) AS
 INSERT INTO task_history (task_id, changed_by, change_type, new_value)
 VALUES ($1, $2, 'created', $3);
+
+-- Earlier status, assignee and priority changes for the activity feed.
+-- $1 = task_id, $2 = user_id, $3 = field, $4 = old value, $5 = new value
+PREPARE seed_task_change(bigint, bigint, text, text, text) AS
+INSERT INTO task_history (task_id, changed_by, change_type, field_name, old_value, new_value)
+VALUES ($1, $2, 'updated', $3, $4, $5);
+
+-- Archive the sandbox's archived task; its history row uses seed_task_change.
+-- $1 = task_id
+PREPARE seed_task_archive(bigint) AS
+UPDATE task SET archived_at = now() WHERE task_id = $1 RETURNING archived_at;
 
 -- -----------------------------------------------------------------------------
 -- 4.4 First administrator: python -m app.cli create-admin

@@ -22,17 +22,20 @@ Open <http://127.0.0.1:8000> in two browser windows, one of them private, so you
 
 | Account | Role | Projects |
 | --- | --- | --- |
-| `aec` | regular | Owner of *CENG454 Course Project*, member of *Mobile App Redesign* |
+| `aec` | regular | Owner of *CENG454 Course Project* and *Sandbox: Course Website*, member of *Mobile App Redesign* |
 | `bob` | regular | Member of *CENG454 Course Project* |
-| `carol` | regular | Member of both projects |
-| `dave` | regular | Owner of *Mobile App Redesign* |
+| `carol` | regular | Member of all three projects |
+| `dave` | regular | Owner of *Mobile App Redesign*, member of *Sandbox: Course Website* |
+| `emre` | regular | No project, so a project owner can add him during the demo |
 | `admin` | admin | Member of *CENG454 Course Project* |
+
+*CENG454 Course Project* carries the figures below. *Sandbox: Course Website* is for the changes in section 8 that would otherwise alter them: removing a member, transferring ownership, archiving, and deleting a project. It holds three tasks and one archived task.
 
 Deadlines are relative to the day of the reset. The figures below assume the demo runs on that day and that the steps run in order.
 
 ## 1. Projects and the board (DQL)
 
-1. Sign in as `aec`. The home page lists both projects and four open tasks assigned to `aec`, all of them blocked.
+1. Sign in as `aec`. The home page lists three projects and four open tasks assigned to `aec`, all of them blocked.
 2. Open *CENG454 Course Project*. The board shows 10 tasks. Blocked cards show how many prerequisites they wait for, and *Write PostgreSQL schema* is two days overdue.
 3. Use the filters. *Overdue* leaves one task, and searching `api` leaves *Implement REST API*.
 4. Clear them and turn on *Ready*. It leaves the two tasks that can be worked on now, *#3 Write PostgreSQL schema* and *#6 Build task board UI*: unfinished, with every prerequisite done. Turning on *Blocked* switches *Ready* off and shows the other six open tasks.
@@ -76,7 +79,7 @@ Replace the link back to #3 the same way before the next step.
 3. Go back to *Reports*. Under overdue tasks, click *Impact* next to *#3 Write PostgreSQL schema*. The task dialog opens on *Delay impact* and runs a default projection right away: the days overdue, but at least 3 days. The slack before the downstream deadlines absorbs a 3-day delay, so none of the six downstream tasks finishes later than its baseline.
 4. Enter 10 days and click *Analyze impact*. All six downstream tasks now finish later. *#4 Implement REST API* and *#5 Add role-based access control* move by seven days, #5 ends eight days past its deadline, and *#8 Configure pgAudit logging* moves by five days.
 5. Open *Dependency graph* and click #3. The selection bar shows its status, its 3-day estimate, an *Overdue* badge, and its upstream and downstream counts. *Analyze delay impact* opens the same projection, and *Open task* opens the dialog.
-6. *Activity* lists the changes made during the demo.
+6. *Activity* lists the changes made during the demo, above earlier status and assignee changes by `aec`, `bob`, and `carol` from the demo data.
 7. On the board, with the filters cleared, drag #3 to *Done*. The confirmation reads *#3 moved to Done — unblocked #4, #8*, because #3 was the last unfinished prerequisite of both. Drag #3 back to *In progress* before the next step. The API allows this because neither #4 nor #8 has started.
 
 The critical path comes from `GET /api/projects/1/graph`, which returns it with the nodes and edges. Unfinished archived prerequisites stay on the chain because they still block their dependents.
@@ -108,7 +111,19 @@ The critical path comes from `GET /api/projects/1/graph`, which returns it with 
 
 5. *Users & roles* changes a user's application role. The API refuses to demote the last administrator.
 
-## 8. SQL in psql
+## 8. Membership, ownership, and archive
+
+1. In a private window, sign in as `emre`. The home page has no projects, and <http://127.0.0.1:8000/projects/1> shows *You are not a member of this project*.
+2. As `bob`, open *Members & settings* in *CENG454 Course Project*. Only the owner can add members, so the form is not offered and the API answers `403`.
+3. As `aec`, add `emre` there. Assign *#9 Integration testing*, which had no assignee, to `emre`.
+4. Back in `emre`'s window, reload. *CENG454 Course Project* is listed, and #9 is under his open tasks.
+5. As `aec`, open *Sandbox: Course Website*. The *Archive* tab holds *Evaluate MongoDB as the database*.
+6. Under *Members & settings*, remove `dave`. *Write the home page* loses its assignee, and its *History* tab records the change. The owner cannot be removed.
+7. Transfer ownership to `carol`. `aec` can no longer delete the project; `carol` can, and deleting it removes its tasks, members, and links.
+
+The figures in sections 1 to 5 do not change, because none of these steps touches the schedule of *CENG454 Course Project*.
+
+## 9. SQL in psql
 
 To show representative SQL directly, open a session as the application role inside the container.
 
