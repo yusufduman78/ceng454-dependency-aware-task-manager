@@ -2,6 +2,8 @@
 // Turkish nouns stay singular after a number, so counted messages need one form.
 export default {
   'lang.switch': 'Dil',
+  'theme.light': 'Açık temaya geç',
+  'theme.dark': 'Koyu temaya geç',
 
   // Shared
   'app.name': 'Görev Yöneticisi',
@@ -114,6 +116,14 @@ export default {
   'login.title': 'Giriş yap',
   'login.signIn': 'Giriş yap',
   'login.register': 'Hesap oluştur',
+  'login.registerTitle': 'Hesap oluşturun',
+  'login.asideTitle': 'Neyin engellendiğini ve önce neyi bitirmeniz gerektiğini görün.',
+  'login.asideLede': 'Görevler ön koşullarını bekler. Döngüler reddedilir, en uzun iş zinciri hep gözünüzün önündedir.',
+  'login.graphSchema': 'Şema',
+  'login.graphAuth': 'Oturum API',
+  'login.graphBoard': 'Pano',
+  'login.graphReports': 'Raporlar',
+  'login.graphDemo': 'Demo',
   'login.fullName': 'Ad soyad',
   'login.username': 'Kullanıcı adı',
   'login.usernameRule': '3–40 karakter: harf, rakam, nokta veya alt çizgi',

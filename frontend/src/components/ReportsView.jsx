@@ -86,8 +86,8 @@ export default function ReportsView({ project, version, openTask }) {
             thickness={22}
             data={[
               { key: 'done', label: t('status.done'), value: s.done, color: 'var(--success)' },
-              { key: 'in_progress', label: t('status.in_progress'), value: s.in_progress, color: 'var(--accent)' },
-              { key: 'todo', label: t('status.todo'), value: s.todo, color: '#adb5bd' },
+              { key: 'in_progress', label: t('status.in_progress'), value: s.in_progress, color: 'var(--progress)' },
+              { key: 'todo', label: t('status.todo'), value: s.todo, color: 'var(--todo)' },
             ]}
             emptyLabel={t('reports.noTasks')}
           />

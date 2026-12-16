@@ -22,6 +22,7 @@ A web application for the CENG454 Database Applications course (Fall 2026–2027
 - Task board with filters and drag-and-drop status changes; task details with direct and transitive prerequisites and dependents.
 - Dependency graph, task change history, project activity feed, and delay-impact analysis along the longest dependency chain.
 - Project reports: progress, team workload, blocked, overdue, and upcoming tasks, and the critical path.
+- Light and dark themes, with one color per task state (blocked, ready, overdue, critical path) used across the board, graph, and reports.
 - Administration: system overview, role management, and predefined reporting views and indexes (`CREATE/DROP VIEW`, `CREATE/DROP INDEX`). pgAudit logs DDL and data changes.
 
 ## Running locally

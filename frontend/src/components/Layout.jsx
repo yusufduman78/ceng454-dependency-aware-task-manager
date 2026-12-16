@@ -4,6 +4,7 @@ import { api } from '../api.js'
 import { useAuth } from '../auth.jsx'
 import { LanguageSwitch, useI18n } from '../i18n/index.jsx'
 import { useToast } from './feedback.jsx'
+import { ThemeToggle } from '../theme.jsx'
 import { Avatar, ErrorAlert, Modal } from './ui.jsx'
 
 function PasswordModal({ onClose }) {
@@ -78,16 +79,16 @@ function AccountMenu() {
 
   return (
     <div className="dropdown" ref={ref}>
-      <button type="button" className="btn btn-link text-white text-decoration-none d-flex align-items-center gap-2 p-0"
+      <button type="button" className="account-btn d-flex align-items-center gap-2"
         onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label={t('nav.accountMenu')}>
         <Avatar name={user.full_name} />
         <span className="lh-sm text-start d-none d-md-block">
           <span className="d-block small fw-semibold">{user.full_name}</span>
-          <span className="d-block small opacity-75">
+          <span className="d-block small text-body-secondary">
             @{user.username} · {t(user.role === 'admin' ? 'role.admin' : 'role.regular')}
           </span>
         </span>
-        <i className="bi bi-chevron-down small" />
+        <i className="bi bi-chevron-down small text-body-secondary" />
       </button>
       {open && (
         <ul className="dropdown-menu dropdown-menu-end show shadow" style={{ right: 0, left: 'auto' }}>
@@ -118,34 +119,31 @@ export default function Layout() {
   const { t } = useI18n()
   return (
     <div className="min-vh-100 d-flex flex-column">
-      <nav className="navbar navbar-expand navbar-dark app-navbar sticky-top">
-        <div className="container-fluid px-3 px-md-4">
-          <NavLink className="navbar-brand d-flex align-items-center gap-2" to="/">
-            <img src="/favicon.svg" width="26" height="26" alt="" />
-            <span className="fw-semibold d-none d-sm-inline">{t('app.name')}</span>
+      <header className="app-header sticky-top">
+        <div className="container-fluid px-3 px-md-4 py-2 d-flex align-items-center gap-3">
+          <NavLink className="brand d-flex align-items-center gap-2 me-2" to="/">
+            <img src="/favicon.svg" className="brand-mark" alt="" />
+            <span className="d-none d-sm-inline">{t('app.name')}</span>
           </NavLink>
-          <ul className="navbar-nav me-auto">
-            <li className="nav-item">
-              <NavLink className="nav-link" to="/" end>
-                <i className="bi bi-house-door me-1" /><span className="d-none d-sm-inline">{t('nav.home')}</span>
-              </NavLink>
-            </li>
+          <nav className="nav app-nav me-auto">
+            <NavLink className="nav-link" to="/" end>
+              <i className="bi bi-house-door me-1" /><span className="d-none d-sm-inline">{t('nav.home')}</span>
+            </NavLink>
             {user.role === 'admin' && (
-              <li className="nav-item">
-                <NavLink className="nav-link" to="/admin">
-                  <i className="bi bi-shield-lock me-1" /><span className="d-none d-sm-inline">{t('nav.admin')}</span>
-                </NavLink>
-              </li>
+              <NavLink className="nav-link" to="/admin">
+                <i className="bi bi-shield-lock me-1" /><span className="d-none d-sm-inline">{t('nav.admin')}</span>
+              </NavLink>
             )}
-          </ul>
-          <LanguageSwitch className="me-3" />
+          </nav>
+          <LanguageSwitch variant="secondary" />
+          <ThemeToggle />
           <AccountMenu />
         </div>
-      </nav>
+      </header>
       <main className="flex-grow-1 container-fluid px-3 px-md-4 py-4">
         <Outlet />
       </main>
-      <footer className="text-center small text-body-tertiary py-3">
+      <footer className="app-footer text-center small py-3">
         {t('app.footer')}
       </footer>
     </div>

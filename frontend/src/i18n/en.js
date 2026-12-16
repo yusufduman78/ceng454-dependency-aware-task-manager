@@ -2,6 +2,8 @@
 // A `{ one, other }` value is chosen by the `count` variable.
 export default {
   'lang.switch': 'Language',
+  'theme.light': 'Switch to light mode',
+  'theme.dark': 'Switch to dark mode',
 
   // Shared
   'app.name': 'Task Manager',
@@ -114,6 +116,14 @@ export default {
   'login.title': 'Sign in',
   'login.signIn': 'Sign in',
   'login.register': 'Create account',
+  'login.registerTitle': 'Create an account',
+  'login.asideTitle': 'See what is blocked, and what to finish first.',
+  'login.asideLede': 'Tasks wait for their prerequisites. Cycles are rejected, and the longest chain of work stays in view.',
+  'login.graphSchema': 'Schema',
+  'login.graphAuth': 'Auth API',
+  'login.graphBoard': 'Board UI',
+  'login.graphReports': 'Reports',
+  'login.graphDemo': 'Demo',
   'login.fullName': 'Full name',
   'login.username': 'Username',
   'login.usernameRule': '3–40 letters, digits, dots or underscores',

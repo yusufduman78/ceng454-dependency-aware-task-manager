@@ -51,10 +51,7 @@ export function StatusBadge({ status }) {
   useI18n()
   const s = statusInfo(status)
   return (
-    <span className={`badge rounded-pill text-bg-${s.color}`}>
-      <i className={`bi ${s.icon} me-1`} />
-      {s.label}
-    </span>
+    <span className={`status-pill status-${s.value}`}>{s.label}</span>
   )
 }
 
