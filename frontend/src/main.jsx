@@ -15,10 +15,12 @@ import './styles.css'
 import App from './App.jsx'
 import { AuthProvider } from './auth.jsx'
 import { FeedbackProvider } from './components/feedback.jsx'
+import { I18nProvider } from './i18n/index.jsx'
 import { ThemeProvider } from './theme.jsx'
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
+    <I18nProvider>
     <ThemeProvider>
       <BrowserRouter>
         <AuthProvider>
@@ -28,5 +30,6 @@ createRoot(document.getElementById('root')).render(
         </AuthProvider>
       </BrowserRouter>
     </ThemeProvider>
+    </I18nProvider>
   </StrictMode>,
 )

@@ -5,6 +5,7 @@ import { api } from '../api.js'
 import { plural } from '../lib/format.js'
 import { criticalPathLinks, cycleLinks, downstream, layoutGraph, parseCycleParam, routePath, upstream } from '../lib/graph.js'
 import { motionTokens } from '../arc/motion-tokens.ts'
+import { useI18n } from '../i18n/index.jsx'
 import { EmptyState, StatusBadge } from './ui.jsx'
 
 const NODE_W = 190
@@ -54,6 +55,7 @@ export default function GraphView({ project, graph, version, openTask, reload })
   }, [selected, graph.edges])
   const [params, setParams] = useSearchParams()
   const reduceMotion = useReducedMotion()
+  const { t } = useI18n()
 
   // Prefer critical_path returned directly by /graph; fall back to /reports if an older API omits it.
   useEffect(() => {
@@ -110,7 +112,7 @@ export default function GraphView({ project, graph, version, openTask, reload })
   }
 
   if (graph.nodes.length === 0) {
-    return <EmptyState icon="bi-diagram-3" title="No tasks yet">Create tasks and link prerequisites to see the graph.</EmptyState>
+    return <EmptyState icon="bi-diagram-3" title={t('graphView.empty')}>{t('graphView.emptyHint')}</EmptyState>
   }
 
   const tone = (id) => {
@@ -137,10 +139,10 @@ export default function GraphView({ project, graph, version, openTask, reload })
     <div className="card border-0 shadow-sm">
       <div className="card-body">
         <div className="d-flex flex-wrap gap-3 small mb-3 align-items-center">
-          <span><span className="legend g-todo" />To do</span>
-          <span><span className="legend g-progress" />In progress</span>
-          <span><span className="legend g-done" />Done</span>
-          <span><span className="legend g-blocked" />Blocked</span>
+          <span><span className="legend g-todo" />{t('status.todo')}</span>
+          <span><span className="legend g-progress" />{t('status.in_progress')}</span>
+          <span><span className="legend g-done" />{t('status.done')}</span>
+          <span><span className="legend g-blocked" />{t('common.blocked')}</span>
           {critical && (
             <button
               type="button"
@@ -149,43 +151,46 @@ export default function GraphView({ project, graph, version, openTask, reload })
               aria-pressed={criticalActive}
             >
               <i className="bi bi-signpost-split me-1" />
-              Critical path ({critical.total_days}d)
+              {t('graphView.critical', { days: critical.total_days })}
             </button>
           )}
           <span className="text-body-secondary ms-auto">
-            Click a task to inspect its <span className="text-primary fw-semibold">prerequisites</span> and{' '}
-            <span className="text-warning-emphasis fw-semibold">dependents</span>; double-click to open it.
+            {t('graphView.help', {
+              prereqs: <span className="text-primary fw-semibold">{t('graphView.prereqs')}</span>,
+              dependents: <span className="text-warning-emphasis fw-semibold">{t('graphView.dependents')}</span>,
+            })}
           </span>
         </div>
         {cycle && (
           <div className="alert alert-danger d-flex align-items-center gap-2 py-2 small" role="status">
             <i className="bi bi-arrow-repeat" />
             <div className="flex-grow-1">
-              <span className="fw-semibold">Rejected link:</span> #{cycle.rejected.target} cannot depend on #{cycle.rejected.source}.
-              {pathShown && <> The red path already leads from #{cycle.rejected.target} to #{cycle.rejected.source}, so the new link would close a loop.</>}
+              <span className="fw-semibold">{t('graphView.rejected')}</span>{' '}
+              {t('graphView.rejectedBody', { target: cycle.rejected.target, source: cycle.rejected.source })}
+              {pathShown && t('graphView.rejectedPath', { target: cycle.rejected.target, source: cycle.rejected.source })}
             </div>
-            <button type="button" className="btn btn-sm btn-outline-danger" onClick={clearCycle}>Clear</button>
+            <button type="button" className="btn btn-sm btn-outline-danger" onClick={clearCycle}>{t('common.clear')}</button>
           </div>
         )}
         {criticalActive && (
           <div className="alert alert-critical d-flex flex-wrap align-items-center gap-2 py-2 small" role="status">
             <i className="bi bi-signpost-split" />
             <div className="flex-grow-1">
-              <span className="fw-semibold">Critical path ({plural(critical.total_days, 'day')} in sequence):</span>{' '}
-              {critical.tasks.map((t, i) => (
-                <span key={t.task_id}>
+              <span className="fw-semibold">{t('graphView.criticalTitle', { days: plural(critical.total_days, 'day') })}</span>{' '}
+              {critical.tasks.map((ct, i) => (
+                <span key={ct.task_id}>
                   {i > 0 && <i className="bi bi-arrow-right mx-1 text-body-secondary" />}
                   <button
                     type="button"
                     className="btn btn-link btn-sm p-0 align-baseline text-decoration-none fw-semibold text-reset"
-                    onClick={() => openTask(t.task_id)}
+                    onClick={() => openTask(ct.task_id)}
                   >
-                    #{t.task_id} {t.title}
+                    #{ct.task_id} {ct.title}
                   </button>
                 </span>
               ))}
             </div>
-            <button type="button" className="btn btn-sm btn-outline-dark" onClick={toggleCritical}>Clear</button>
+            <button type="button" className="btn btn-sm btn-outline-dark" onClick={toggleCritical}>{t('common.clear')}</button>
           </div>
         )}
         {selectedNode && !cycle && (
@@ -193,26 +198,26 @@ export default function GraphView({ project, graph, version, openTask, reload })
             <span className="fw-semibold">#{selectedNode.task_id} {selectedNode.title}</span>
             <StatusBadge status={selectedNode.status} />
             {selectedNode.estimated_days != null && (
-              <span className="badge text-bg-light border">{selectedNode.estimated_days}d est.</span>
+              <span className="badge text-bg-light border">{t('graphView.estimate', { n: selectedNode.estimated_days })}</span>
             )}
-            {selectedNode.is_blocked && <span className="badge text-bg-danger-subtle text-danger-emphasis">Blocked</span>}
-            {selectedNode.is_overdue && <span className="badge text-bg-warning-subtle text-warning-emphasis">Overdue</span>}
+            {selectedNode.is_blocked && <span className="badge text-bg-danger-subtle text-danger-emphasis">{t('common.blocked')}</span>}
+            {selectedNode.is_overdue && <span className="badge text-bg-warning-subtle text-warning-emphasis">{t('common.overdue')}</span>}
             <span className="text-body-secondary">
-              {plural(related?.up.size || 0, 'upstream task')} · {plural(related?.down.size || 0, 'downstream task')}
+              {plural(related?.up.size || 0, 'upstream')} · {plural(related?.down.size || 0, 'downstream')}
             </span>
             <div className="d-flex align-items-center gap-2 ms-auto">
               <button type="button" className="btn btn-sm btn-outline-primary" onClick={() => openTask(selectedNode.task_id, 'impact')}>
-                <i className="bi bi-lightning-charge me-1" />Analyze delay impact
+                <i className="bi bi-lightning-charge me-1" />{t('graphView.analyze')}
               </button>
               <button type="button" className="btn btn-sm btn-primary" onClick={() => openTask(selectedNode.task_id)}>
-                Open task
+                {t('graphView.open')}
               </button>
-              <button type="button" className="btn-close btn-sm" aria-label="Clear selection" onClick={() => setSelected(null)} />
+              <button type="button" className="btn-close btn-sm" aria-label={t('graphView.clearSelection')} onClick={() => setSelected(null)} />
             </div>
           </div>
         )}
         <div className="graph-scroll" ref={scroller}>
-          <svg width={layout.width} height={layout.height + (cycle ? CYCLE_MARGIN : 0)} className="dep-graph" onClick={() => setSelected(null)} role="img" aria-label="Task dependency graph">
+          <svg width={layout.width} height={layout.height + (cycle ? CYCLE_MARGIN : 0)} className="dep-graph" onClick={() => setSelected(null)} role="img" aria-label={t('graphView.aria')}>
             <defs>
               <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
                 <path d="M 0 0 L 10 5 L 0 10 z" fill="context-stroke" />
@@ -265,7 +270,7 @@ export default function GraphView({ project, graph, version, openTask, reload })
                   transition={{ duration: motionTokens.duration.standard, delay }}
                 >
                   <path className="edge e-rejected" d={ghost.d} markerEnd="url(#arrow-cycle)" />
-                  <text x={ghost.label.x} y={ghost.label.y + 16} textAnchor="middle" className="edge-label">rejected</text>
+                  <text x={ghost.label.x} y={ghost.label.y + 16} textAnchor="middle" className="edge-label">{t('graphView.rejectedLabel')}</text>
                 </motion.g>
               )
             })()}
@@ -273,9 +278,9 @@ export default function GraphView({ project, graph, version, openTask, reload })
               const p = layout.positions.get(n.task_id)
               const meta = [
                 `#${n.task_id}`,
-                n.estimated_days != null ? `${n.estimated_days}d` : null,
-                n.is_overdue ? 'overdue' : null,
-                n.archived_at ? 'archived' : null,
+                n.estimated_days != null ? t('common.days', { n: n.estimated_days }) : null,
+                n.is_overdue ? t('graphView.overdue') : null,
+                n.archived_at ? t('graphView.archived') : null,
               ].filter(Boolean).join(' · ')
               return (
                 <g key={n.task_id} transform={`translate(${p.x},${p.y})`}

@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import { api } from '../api.js'
 import { PRIORITIES, STATUSES, plural, statusInfo } from '../lib/format.js'
 import { formatUnblockedToast, formatWaitingFor, joinTaskNumbers, newlyUnblockedTasks, openPrerequisites } from '../lib/graph.js'
+import { useI18n } from '../i18n/index.jsx'
 import { useToast } from './feedback.jsx'
 import { Avatar, DeadlineText, ErrorAlert, PriorityBadge, Spinner, useHotkey } from './ui.jsx'
 
@@ -25,6 +26,7 @@ function readFilters(params) {
 const canMove = (task, status) => !task.is_blocked || status === 'todo'
 
 function TaskCard({ task, onOpen, onDragStart, onDragEnd, isBlocker }) {
+  const { t } = useI18n()
   return (
     <div
       className={`card task-card task-card-enter border-0 shadow-sm mb-2 ${task.is_blocked ? 'is-blocked' : ''} ${task.is_overdue ? 'is-overdue' : ''} ${task.status === 'done' ? 'is-done' : ''} ${isBlocker ? 'is-blocker' : ''}`}
@@ -40,7 +42,7 @@ function TaskCard({ task, onOpen, onDragStart, onDragEnd, isBlocker }) {
         <div className="d-flex justify-content-between align-items-start gap-2 mb-1">
           <span className="task-num">#{task.task_id}</span>
           {isBlocker && (
-            <span className="badge blocker-badge me-auto"><i className="bi bi-exclamation-circle me-1" />Finish first</span>
+            <span className="badge blocker-badge me-auto"><i className="bi bi-exclamation-circle me-1" />{t('board.finishFirst')}</span>
           )}
           <PriorityBadge priority={task.priority} />
         </div>
@@ -50,21 +52,21 @@ function TaskCard({ task, onOpen, onDragStart, onDragEnd, isBlocker }) {
         <div className="d-flex flex-wrap gap-1 mb-2">
           {task.is_blocked && (
             <span className="tag tag-blocked"
-              title={`Waiting for ${plural(task.open_prerequisite_count, 'unfinished prerequisite')}`}>
+              title={t('board.waitingTitle', { prereqs: plural(task.open_prerequisite_count, 'unfinishedPrerequisite') })}>
               <i className="bi bi-lock-fill" />
-              Blocked by {task.open_prerequisite_count}
+              {t('board.blockedBy', { count: task.open_prerequisite_count })}
             </span>
           )}
           {task.prerequisite_count > 0 && !task.is_blocked && task.status !== 'done' && (
-            <span className="tag tag-ready" title="All prerequisites are done">
+            <span className="tag tag-ready" title={t('board.allDone')}>
               <i className="bi bi-unlock" />
-              Ready
+              {t('common.ready')}
             </span>
           )}
           {task.dependent_count > 0 && (
-            <span className="tag tag-waiting" title="Tasks waiting on this one">
+            <span className="tag tag-waiting" title={t('board.waitingOnThis')}>
               <i className="bi bi-diagram-2" />
-              {task.dependent_count} waiting
+              {t('board.waiting', { count: task.dependent_count })}
             </span>
           )}
         </div>
@@ -86,6 +88,7 @@ export default function BoardView({ project, graph, version, reload, openTask })
   const [dragging, setDragging] = useState(null)
   const searchRef = useRef(null)
   const toast = useToast()
+  const { t } = useI18n()
 
   useHotkey('/', () => searchRef.current?.focus())
 
@@ -116,9 +119,9 @@ export default function BoardView({ project, graph, version, reload, openTask })
           due_within: filters.deadline && filters.deadline !== 'none' ? filters.deadline : undefined,
           no_deadline: filters.deadline === 'none' ? true : undefined,
         })
-        .then((t) => {
+        .then((rows) => {
           if (!alive) return
-          const rows = filters.ready ? t.filter((x) => x.status !== 'done' && !x.is_blocked) : t
+          if (filters.ready) rows = rows.filter((x) => x.status !== 'done' && !x.is_blocked)
           setTasks(rows)
         })
         .catch((e) => alive && setError(e))
@@ -150,7 +153,7 @@ export default function BoardView({ project, graph, version, reload, openTask })
     setDragOver(null)
     setDragging(null)
     const id = Number(e.dataTransfer.getData('text/plain'))
-    const task = tasks?.find((t) => t.task_id === id)
+    const task = tasks?.find((x) => x.task_id === id)
     if (!task || task.status === status) return
     if (!canMove(task, status)) {
       toast(formatWaitingFor(id, openPrerequisites(id, graph), task.open_prerequisite_count), 'warning')
@@ -158,11 +161,11 @@ export default function BoardView({ project, graph, version, reload, openTask })
     }
     const unblocked = status === 'done' ? newlyUnblockedTasks(id, graph) : []
     // Move the card at once; the reload that follows brings the server's view.
-    setTasks((ts) => ts.map((t) => (t.task_id === id ? { ...t, status } : t)))
+    setTasks((ts) => ts.map((x) => (x.task_id === id ? { ...x, status } : x)))
     try {
       setError(null)
       await api.updateTask(id, { status })
-      const base = `#${id} moved to ${statusInfo(status).label}`
+      const base = t('board.moved', { id, status: statusInfo(status).label })
       toast(formatUnblockedToast(base, unblocked))
     } catch (err) {
       setError(err)
@@ -176,44 +179,44 @@ export default function BoardView({ project, graph, version, reload, openTask })
         <div className="card-body py-2 d-flex flex-wrap align-items-center gap-2">
           <div className="input-group input-group-sm" style={{ maxWidth: 260 }}>
             <span className="input-group-text"><i className="bi bi-search" /></span>
-            <input ref={searchRef} type="search" className="form-control" placeholder="Search tasks" value={filters.q}
-              aria-keyshortcuts="/" title="Search tasks (/)"
-              onChange={(e) => setFilters({ ...filters, q: e.target.value })} aria-label="Search tasks" />
+            <input ref={searchRef} type="search" className="form-control" placeholder={t('board.search')} value={filters.q}
+              aria-keyshortcuts="/" title={t('board.searchHint')}
+              onChange={(e) => setFilters({ ...filters, q: e.target.value })} aria-label={t('board.search')} />
           </div>
-          <select className="form-select form-select-sm w-auto" value={filters.priority} aria-label="Priority filter"
+          <select className="form-select form-select-sm w-auto" value={filters.priority} aria-label={t('board.priorityFilter')}
             onChange={(e) => setFilters({ ...filters, priority: e.target.value })}>
-            <option value="">Any priority</option>
+            <option value="">{t('board.anyPriority')}</option>
             {PRIORITIES.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
           </select>
-          <select className="form-select form-select-sm w-auto" value={filters.assignee} aria-label="Assignee filter"
+          <select className="form-select form-select-sm w-auto" value={filters.assignee} aria-label={t('board.assigneeFilter')}
             onChange={(e) => setFilters({ ...filters, assignee: e.target.value })}>
-            <option value="">Anyone</option>
-            <option value="none">Unassigned</option>
+            <option value="">{t('board.anyone')}</option>
+            <option value="none">{t('common.unassigned')}</option>
             {project.members.map((m) => <option key={m.user_id} value={m.user_id}>{m.full_name}</option>)}
           </select>
-          <select className="form-select form-select-sm w-auto" value={filters.deadline} aria-label="Deadline filter"
+          <select className="form-select form-select-sm w-auto" value={filters.deadline} aria-label={t('board.deadlineFilter')}
             onChange={(e) => setFilters({ ...filters, deadline: e.target.value })}>
-            <option value="">Any deadline</option>
-            <option value="7">Due within 7 days</option>
-            <option value="30">Due within 30 days</option>
-            <option value="none">No deadline</option>
+            <option value="">{t('board.anyDeadline')}</option>
+            <option value="7">{t('board.due7')}</option>
+            <option value="30">{t('board.due30')}</option>
+            <option value="none">{t('deadline.none')}</option>
           </select>
           <input type="checkbox" className="btn-check" id="f-ready" checked={filters.ready}
             onChange={(e) => setFilters({ ...filters, ready: e.target.checked, blocked: e.target.checked ? false : filters.blocked })} />
-          <label className="btn btn-sm btn-outline-success" htmlFor="f-ready" title="Unblocked open tasks that can be worked on now">
-            <i className="bi bi-unlock me-1" />Ready
+          <label className="btn btn-sm btn-outline-success" htmlFor="f-ready" title={t('board.readyHint')}>
+            <i className="bi bi-unlock me-1" />{t('common.ready')}
           </label>
           <input type="checkbox" className="btn-check" id="f-blocked" checked={filters.blocked}
             onChange={(e) => setFilters({ ...filters, blocked: e.target.checked, ready: e.target.checked ? false : filters.ready })} />
-          <label className="btn btn-sm btn-outline-danger" htmlFor="f-blocked"><i className="bi bi-lock me-1" />Blocked</label>
+          <label className="btn btn-sm btn-outline-danger" htmlFor="f-blocked"><i className="bi bi-lock me-1" />{t('common.blocked')}</label>
           <input type="checkbox" className="btn-check" id="f-overdue" checked={filters.overdue}
             onChange={(e) => setFilters({ ...filters, overdue: e.target.checked })} />
-          <label className="btn btn-sm btn-outline-warning" htmlFor="f-overdue"><i className="bi bi-alarm me-1" />Overdue</label>
+          <label className="btn btn-sm btn-outline-warning" htmlFor="f-overdue"><i className="bi bi-alarm me-1" />{t('common.overdue')}</label>
           {filtered && (
-            <button className="btn btn-sm btn-link" onClick={() => setFilters(EMPTY_FILTERS)}>Clear filters</button>
+            <button className="btn btn-sm btn-link" onClick={() => setFilters(EMPTY_FILTERS)}>{t('board.clearFilters')}</button>
           )}
           <span className="ms-auto small text-body-secondary d-none d-lg-inline">
-            <i className="bi bi-arrows-move me-1" />Drag cards between columns to change status
+            <i className="bi bi-arrows-move me-1" />{t('board.dragHint')}
           </span>
         </div>
       </div>
@@ -224,7 +227,7 @@ export default function BoardView({ project, graph, version, reload, openTask })
       ) : (
         <div className="row g-3">
           {STATUSES.map((s) => {
-            const col = tasks.filter((t) => t.status === s.value)
+            const col = tasks.filter((x) => x.status === s.value)
             const denied = dragging && dragging.status !== s.value && !canMove(dragging, s.value)
             return (
               <div className="col-12 col-lg-4" key={s.value}>
@@ -249,20 +252,20 @@ export default function BoardView({ project, graph, version, reload, openTask })
                   {denied && (
                     <div className="drop-hint small text-danger-emphasis text-center rounded-2 py-2 mb-2">
                       <i className="bi bi-lock-fill me-1" />
-                      #{dragging.task_id} is waiting for {plural(dragging.open_prerequisite_count, 'prerequisite')}
+                      {t('board.dropWaiting', { id: dragging.task_id, prereqs: plural(dragging.open_prerequisite_count, 'prerequisite') })}
                       {blockers.length > 0 && (
                         <div className="mt-1">
-                          Finish first {joinTaskNumbers(blockers)}
+                          {t('board.finishFirstList', { list: joinTaskNumbers(blockers) })}
                         </div>
                       )}
                     </div>
                   )}
-                  {col.map((t) => (
-                    <TaskCard key={t.task_id} task={t} onOpen={openTask} onDragStart={onDragStart} onDragEnd={onDragEnd}
-                      isBlocker={blockerIds.has(t.task_id)} />
+                  {col.map((x) => (
+                    <TaskCard key={x.task_id} task={x} onOpen={openTask} onDragStart={onDragStart} onDragEnd={onDragEnd}
+                      isBlocker={blockerIds.has(x.task_id)} />
                   ))}
                   {col.length === 0 && (
-                    <div className="text-center small text-body-tertiary py-4">{filtered ? 'No matching tasks' : 'No tasks'}</div>
+                    <div className="text-center small text-body-tertiary py-4">{t(filtered ? 'board.noMatching' : 'board.noTasks')}</div>
                   )}
                 </div>
               </div>

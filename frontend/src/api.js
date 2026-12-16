@@ -1,4 +1,5 @@
 // Thin fetch wrapper for the FastAPI backend.
+import { t } from './i18n/index.jsx'
 
 const TOKEN_KEY = 'dtm.token'
 
@@ -46,7 +47,7 @@ export async function request(method, path, body) {
       body: body === undefined ? undefined : JSON.stringify(body),
     })
   } catch {
-    throw new ApiError(0, 'Cannot reach the server. Is the backend running?')
+    throw new ApiError(0, t('error.server'))
   }
 
   if (res.status === 204) return null

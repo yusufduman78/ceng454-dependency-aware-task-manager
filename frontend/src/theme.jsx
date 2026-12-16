@@ -2,6 +2,7 @@
 // picks one, the app follows the operating system setting. index.html applies the
 // stored theme before the first paint, so a dark page never flashes white.
 import { createContext, useCallback, useContext, useEffect, useState } from 'react'
+import { useI18n } from './i18n/index.jsx'
 
 export const THEME_KEY = 'dtm-theme'
 
@@ -58,8 +59,9 @@ export function useTheme() {
 
 export function ThemeToggle({ className = '' }) {
   const { theme, toggle } = useTheme()
+  const { t } = useI18n()
   const dark = theme === 'dark'
-  const label = dark ? 'Switch to light mode' : 'Switch to dark mode'
+  const label = t(dark ? 'theme.light' : 'theme.dark')
   return (
     <button type="button" className={`theme-toggle ${className}`} onClick={toggle} aria-label={label} title={label}>
       <i className={`bi ${dark ? 'bi-sun' : 'bi-moon-stars'}`} aria-hidden="true" />

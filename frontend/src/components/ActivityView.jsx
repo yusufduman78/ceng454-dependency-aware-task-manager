@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api.js'
 import { describeHistory, formatDate, formatDateTime } from '../lib/format.js'
+import { useI18n } from '../i18n/index.jsx'
 import { Avatar, EmptyState, ErrorAlert, Spinner } from './ui.jsx'
 
 const ICONS = {
@@ -14,6 +15,7 @@ const ICONS = {
 export default function ActivityView({ project, version, openTask }) {
   const [items, setItems] = useState(null)
   const [error, setError] = useState(null)
+  const { t } = useI18n()
 
   useEffect(() => {
     api.activity(project.project_id, 200).then(setItems).catch(setError)
@@ -21,7 +23,7 @@ export default function ActivityView({ project, version, openTask }) {
 
   if (error) return <ErrorAlert error={error} />
   if (!items) return <Spinner />
-  if (items.length === 0) return <EmptyState icon="bi-clock-history" title="No activity yet" />
+  if (items.length === 0) return <EmptyState icon="bi-clock-history" title={t('activity.empty')} />
 
   const days = []
   for (const h of items) {
@@ -33,7 +35,7 @@ export default function ActivityView({ project, version, openTask }) {
   return (
     <div className="card border-0 shadow-sm">
       <div className="card-body">
-        <p className="small text-body-secondary">The latest {items.length} changes to tasks in this project.</p>
+        <p className="small text-body-secondary">{t('activity.latest', { count: items.length })}</p>
         {days.map((d) => (
           <div key={d.day} className="mb-3">
             <div className="small fw-semibold text-uppercase text-body-secondary border-bottom pb-1 mb-2">{d.day}</div>
@@ -43,11 +45,15 @@ export default function ActivityView({ project, version, openTask }) {
                   <i className={`bi ${ICONS[h.change_type] || 'bi-dot'} mt-1`} />
                   <Avatar name={h.changed_by_name || '?'} size={22} />
                   <div className="small flex-grow-1">
-                    <span className="fw-semibold">{h.changed_by_name || 'Someone'}</span>{' '}
-                    {h.field_name === 'archived_at' ? 'archived' : h.change_type === 'created' ? 'created' : `${describeHistory(h)} on`}{' '}
-                    <button type="button" className="btn btn-link btn-sm p-0 align-baseline text-decoration-none" onClick={() => openTask(h.task_id)}>
-                      #{h.task_id} {h.task_title}
-                    </button>
+                    {t(h.field_name === 'archived_at' ? 'activity.archived' : h.change_type === 'created' ? 'activity.created' : 'activity.changed', {
+                      who: <span className="fw-semibold">{h.changed_by_name || t('common.someone')}</span>,
+                      action: describeHistory(h),
+                      task: (
+                        <button type="button" className="btn btn-link btn-sm p-0 align-baseline text-decoration-none" onClick={() => openTask(h.task_id)}>
+                          #{h.task_id} {h.task_title}
+                        </button>
+                      ),
+                    })}
                   </div>
                   <span className="small text-body-tertiary text-nowrap">{formatDateTime(h.changed_at).split(', ').pop()}</span>
                 </li>

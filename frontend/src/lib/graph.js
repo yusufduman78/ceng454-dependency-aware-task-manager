@@ -1,4 +1,5 @@
 // Layered layout for the dependency graph (a DAG). Edges go prerequisite -> dependent.
+import { t } from '../i18n/index.jsx'
 
 /**
  * Layered (Sugiyama-style) layout.
@@ -259,10 +260,10 @@ export function formatUnblockedToast(baseMessage, unblocked) {
   if (!unblocked || unblocked.length === 0) return baseMessage
   if (unblocked.length <= 3) {
     const labels = unblocked.map((t) => `#${t.task_id}`).join(', ')
-    return `${baseMessage} — unblocked ${labels}`
+    return t('graph.unblocked', { base: baseMessage, labels })
   }
   const preview = unblocked.slice(0, 3).map((t) => `#${t.task_id}`).join(', ')
-  return `${baseMessage} — unblocked ${unblocked.length} tasks (${preview}, +${unblocked.length - 3} more)`
+  return t('graph.unblockedMany', { base: baseMessage, count: unblocked.length, preview, more: unblocked.length - 3 })
 }
 
 /** Unfinished direct prerequisites of `taskId` in `graph`, ordered by id. */
@@ -280,11 +281,12 @@ export function openPrerequisites(taskId, graph) {
 /** Joins task numbers as "#4", "#4 and #6", or "#2, #4 and #6". */
 export function joinTaskNumbers(tasks) {
   const labels = tasks.map((t) => `#${t.task_id}`)
-  return labels.length > 1 ? `${labels.slice(0, -1).join(', ')} and ${labels.at(-1)}` : labels.join('')
+  return labels.length > 1 ? `${labels.slice(0, -1).join(', ')} ${t('graph.and')} ${labels.at(-1)}` : labels.join('')
 }
 
 /** Names the prerequisites to finish first, falling back to a count. */
 export function formatWaitingFor(taskId, prerequisites, count) {
-  if (!prerequisites.length) return `#${taskId} is waiting for ${count} unfinished prerequisite${count === 1 ? '' : 's'}`
-  return `#${taskId} is waiting for ${count} unfinished prerequisite${count === 1 ? '' : 's'}. Finish first ${joinTaskNumbers(prerequisites)}`
+  const prereqs = t('count.unfinishedPrerequisite', { count })
+  if (!prerequisites.length) return t('graph.waitingFor', { id: taskId, prereqs })
+  return t('graph.waitingForFinish', { id: taskId, prereqs, list: joinTaskNumbers(prerequisites) })
 }
