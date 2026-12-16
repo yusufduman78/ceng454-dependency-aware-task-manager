@@ -130,6 +130,7 @@ export default {
   'login.password': 'Şifre',
   'login.demo': 'Demo hesapları (şifre {password})',
   'login.demoOwner': '“CENG454 Course Project” projesinin sahibi',
+  'login.demoNoProject': 'Henüz hiçbir projede değil',
 
   // Projects page
   'projects.title': 'Ana sayfa',

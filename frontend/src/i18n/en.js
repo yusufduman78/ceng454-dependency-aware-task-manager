@@ -130,6 +130,7 @@ export default {
   'login.password': 'Password',
   'login.demo': 'Demo accounts (password {password})',
   'login.demoOwner': 'Owner of “CENG454 Course Project”',
+  'login.demoNoProject': 'In no project yet',
 
   // Projects page
   'projects.title': 'Home',

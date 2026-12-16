@@ -21,7 +21,7 @@ def _login(client: TestClient, username: str) -> dict[str, str]:
 
 
 def test_course_demo_walkthrough(settings, db):
-    """Execute docs/demo.md §§1-7 against a freshly seeded demo database."""
+    """Execute docs/demo.md §§1-8 against a freshly seeded demo database."""
     init_database(db, settings, force=True, with_seed=True)
 
     with TestClient(create_app(settings)) as client:
@@ -31,7 +31,11 @@ def test_course_demo_walkthrough(settings, db):
 
         # 1. Projects and the board (DQL)
         projects = client.get("/api/projects", headers=aec).json()
-        assert {p["name"] for p in projects} == {"CENG454 Course Project", "Mobile App Redesign"}
+        assert {p["name"] for p in projects} == {
+            "CENG454 Course Project",
+            "Mobile App Redesign",
+            "Sandbox: Course Website",
+        }
         my_open = client.get("/api/me/tasks", headers=aec).json()
         assert len(my_open) == 4 and all(t["is_blocked"] for t in my_open)
 
@@ -109,7 +113,7 @@ def test_course_demo_walkthrough(settings, db):
         # 7. Administrative DDL (views & indexes) and last-admin protection
         assert client.post("/api/admin/ddl/report_blocked_tasks/create", headers=admin).status_code == 200
         rows = client.get("/api/admin/views/report_blocked_tasks", headers=admin).json()["rows"]
-        assert len(rows) == 8  # 6 in CENG454 Course Project + 2 in Mobile App Redesign
+        assert len(rows) == 9  # 6 in CENG454 Course Project, 2 in Mobile App Redesign, 1 in Sandbox
         assert client.post("/api/admin/ddl/idx_task_deadline_open/create", headers=admin).status_code == 200
         assert client.post("/api/admin/ddl/idx_task_deadline_open/drop", headers=admin).status_code == 200
         assert client.post("/api/admin/ddl/report_blocked_tasks/drop", headers=admin).status_code == 200
@@ -122,6 +126,52 @@ def test_course_demo_walkthrough(settings, db):
             ).status_code
             == 400
         )
+
+        # 8. Membership, ownership, archive, and activity
+        emre = _login(client, "emre")
+        assert client.get("/api/projects", headers=emre).json() == []
+        assert client.get("/api/projects/1", headers=emre).status_code == 403
+        assert (
+            client.post("/api/projects/1/members", headers=bob, json={"username": "emre"}).status_code == 403
+        )
+        assert (
+            client.post("/api/projects/1/members", headers=aec, json={"username": "emre"}).status_code == 201
+        )
+        assert [p["name"] for p in client.get("/api/projects", headers=emre).json()] == [
+            "CENG454 Course Project"
+        ]
+        emre_id = next(u["user_id"] for u in users if u["username"] == "emre")
+        assert client.patch("/api/tasks/9", headers=aec, json={"assignee_id": emre_id}).status_code == 200
+        assert [t["task_id"] for t in client.get("/api/me/tasks", headers=emre).json()] == [9]
+
+        activity = client.get("/api/projects/1/activity", headers=aec).json()
+        assert any(h["field_name"] == "status" and h["changed_by_username"] == "bob" for h in activity)
+
+        sandbox = next(p for p in projects if p["name"] == "Sandbox: Course Website")
+        sid = sandbox["project_id"]
+        archived = client.get(f"/api/projects/{sid}/tasks?archived=true", headers=aec).json()
+        assert [t["title"] for t in archived] == ["Evaluate MongoDB as the database"]
+        members = client.get(f"/api/projects/{sid}/members", headers=aec).json()
+        ids = {m["username"]: m["user_id"] for m in members}
+        assert set(ids) == {"aec", "carol", "dave"}
+        assert client.delete(f"/api/projects/{sid}/members/{ids['dave']}", headers=aec).status_code == 200
+        home = next(
+            t
+            for t in client.get(f"/api/projects/{sid}/tasks", headers=aec).json()
+            if t["title"] == "Write the home page"
+        )
+        assert home["assignee_id"] is None
+        history = client.get(f"/api/tasks/{home['task_id']}", headers=aec).json()["history"]
+        assert (history[0]["field_name"], history[0]["old_value"], history[0]["new_value"]) == (
+            "assignee",
+            "dave",
+            None,
+        )
+        r = client.post(f"/api/projects/{sid}/owner", headers=aec, json={"user_id": ids["carol"]})
+        assert r.status_code == 200
+        assert client.delete(f"/api/projects/{sid}", headers=aec).status_code == 403
+        carol = _login(client, "carol")
+        assert client.delete(f"/api/projects/{sid}", headers=carol).status_code == 204
 
 
 def test_spa_serving_fallback_and_api_404(settings, db, tmp_path):

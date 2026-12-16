@@ -168,4 +168,4 @@ def test_seed_data_loads(settings, db):
                JOIN task t ON t.task_id = d.task_id AND t.status <> 'done'
                JOIN task p ON p.task_id = d.depends_on_task_id AND p.status <> 'done'"""
         ).fetchone()["n"]
-    assert n == 14 and blocked > 0
+    assert n == 18 and blocked > 0

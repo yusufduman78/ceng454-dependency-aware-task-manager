@@ -12,6 +12,8 @@ const TEAM = ['Ahmet Emir Coşkun', 'İshak Bedir Yorgancı', 'Yusuf Duman']
 const DEMO_USERS = [
   ['aec', 'login.demoOwner'],
   ['bob', 'common.member'],
+  ['carol', 'common.member'],
+  ['emre', 'login.demoNoProject'],
   ['admin', 'role.admin'],
 ]
 
