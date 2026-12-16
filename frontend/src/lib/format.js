@@ -1,20 +1,23 @@
-export const STATUSES = [
-  { value: 'todo', label: 'To do', icon: 'bi-circle', color: 'secondary' },
-  { value: 'in_progress', label: 'In progress', icon: 'bi-play-circle', color: 'primary' },
-  { value: 'done', label: 'Done', icon: 'bi-check-circle-fill', color: 'success' },
-]
+import { getLocale, t } from '../i18n/index.jsx'
 
-export const PRIORITIES = [
-  { value: 'critical', label: 'Critical', color: 'danger' },
-  { value: 'high', label: 'High', color: 'warning' },
-  { value: 'medium', label: 'Medium', color: 'info' },
-  { value: 'low', label: 'Low', color: 'secondary' },
-]
+// Labels are getters, so they follow the interface language when read.
+const labelled = (prefix, items) =>
+  items.map((item) => Object.defineProperty(item, 'label', { get: () => t(`${prefix}.${item.value}`), enumerable: true }))
 
-// The interface is in English, so dates use an English format as well.
-const LOCALE = 'en-GB'
+export const STATUSES = labelled('status', [
+  { value: 'todo', icon: 'bi-circle', color: 'secondary' },
+  { value: 'in_progress', icon: 'bi-play-circle', color: 'primary' },
+  { value: 'done', icon: 'bi-check-circle-fill', color: 'success' },
+])
 
-export const statusInfo =(v) => STATUSES.find((s) => s.value === v) || STATUSES[0]
+export const PRIORITIES = labelled('priority', [
+  { value: 'critical', color: 'danger' },
+  { value: 'high', color: 'warning' },
+  { value: 'medium', color: 'info' },
+  { value: 'low', color: 'secondary' },
+])
+
+export const statusInfo = (v) => STATUSES.find((s) => s.value === v) || STATUSES[0]
 export const priorityInfo = (v) => PRIORITIES.find((p) => p.value === v) || PRIORITIES[2]
 
 /** Parse 'YYYY-MM-DD' as a local calendar date (no time-zone shift). */
@@ -27,12 +30,12 @@ export function parseDate(value) {
 export function formatDate(value) {
   const d = parseDate(value)
   if (!d) return '—'
-  return d.toLocaleDateString(LOCALE, { day: 'numeric', month: 'short', year: 'numeric' })
+  return d.toLocaleDateString(getLocale(), { day: 'numeric', month: 'short', year: 'numeric' })
 }
 
 export function formatDateTime(value) {
   if (!value) return '—'
-  return new Date(value).toLocaleString(LOCALE, {
+  return new Date(value).toLocaleString(getLocale(), {
     day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit',
   })
 }
@@ -47,41 +50,38 @@ export function daysUntil(value, today = new Date()) {
 
 export function relativeDeadline(value, today) {
   const n = daysUntil(value, today)
-  if (n === null) return 'No deadline'
-  if (n === 0) return 'Due today'
-  if (n === 1) return 'Due tomorrow'
-  if (n > 1) return `Due in ${n} days`
-  if (n === -1) return '1 day overdue'
-  return `${-n} days overdue`
+  if (n === null) return t('deadline.none')
+  if (n === 0) return t('deadline.today')
+  if (n === 1) return t('deadline.tomorrow')
+  if (n > 1) return t('deadline.inDays', { count: n })
+  return t('deadline.overdue', { count: -n })
 }
 
+/** A counted noun, such as plural(3, 'task') -> "3 tasks" ("3 görev" in Turkish). */
 export function plural(n, word) {
-  return `${n} ${word}${n === 1 ? '' : 's'}`
-}
-
-const FIELD_LABELS = {
-  title: 'title', status: 'status', priority: 'priority', assignee: 'assignee',
-  deadline: 'deadline', estimated_days: 'estimate', description: 'description',
-  prerequisite: 'prerequisite',
+  return t(`count.${word}`, { count: n })
 }
 
 export function describeHistory(h) {
-  const field = FIELD_LABELS[h.field_name] || h.field_name
   const show = (v) => {
-    if (v === null || v === undefined || v === '') return 'none'
+    if (v === null || v === undefined || v === '') return t('history.none')
     if (h.field_name === 'status') return statusInfo(v).label
+    if (h.field_name === 'priority') return priorityInfo(v).label
     return v
   }
   switch (h.change_type) {
     case 'created':
-      return 'created the task'
+      return t('history.created')
     case 'dependency_added':
-      return `added prerequisite ${h.new_value}`
+      return t('history.dependencyAdded', { id: h.new_value })
     case 'dependency_removed':
-      return `removed prerequisite ${h.old_value}`
-    default:
-      if (h.field_name === 'description') return 'edited the description'
-      if (h.field_name === 'archived_at') return 'archived the task'
-      return `changed ${field} from ${show(h.old_value)} to ${show(h.new_value)}`
+      return t('history.dependencyRemoved', { id: h.old_value })
+    default: {
+      if (h.field_name === 'description') return t('history.description')
+      if (h.field_name === 'archived_at') return t('history.archived')
+      const key = `field.${h.field_name}`
+      const field = t(key) === key ? h.field_name : t(key)
+      return t('history.changed', { field, from: show(h.old_value), to: show(h.new_value) })
+    }
   }
 }

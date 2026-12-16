@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { api } from '../api.js'
 import { describeHistory, formatDate, formatDateTime, PRIORITIES, STATUSES } from '../lib/format.js'
 import { downstream, formatUnblockedToast, newlyUnblockedTasks } from '../lib/graph.js'
+import { t as translateNow, useI18n } from '../i18n/index.jsx'
 import { useConfirm, useToast } from './feedback.jsx'
 import { Avatar, DeadlineText, ErrorAlert, Modal, PriorityBadge, Spinner, StatusBadge } from './ui.jsx'
 
@@ -25,6 +26,7 @@ function ImpactPanel({ task, autoRun = false, onOpenTask }) {
   const [result, setResult] = useState(null)
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(autoRun)
+  const { t } = useI18n()
 
   useEffect(() => {
     if (!autoRun) return
@@ -57,32 +59,32 @@ function ImpactPanel({ task, autoRun = false, onOpenTask }) {
   return (
     <div>
       <p className="small text-body-secondary mb-2">
-        What happens downstream if this task finishes late? Dependent tasks inherit the delay along the longest chain of prerequisites.
+        {t('impact.intro')}
       </p>
       <form className="d-flex align-items-center gap-2 mb-3" onSubmit={run}>
         <label htmlFor="delay" className="small text-nowrap">
-          If it finishes{!task.deadline && ' (no deadline: counted from today)'}
+          {t('impact.ifFinishes')}{!task.deadline && t('impact.noDeadline')}
         </label>
         <input id="delay" type="number" min={0} max={365} className="form-control form-control-sm" style={{ width: 80 }}
           value={delay} onChange={(e) => setDelay(Number(e.target.value))} />
-        <span className="small text-nowrap">days late</span>
+        <span className="small text-nowrap">{t('impact.daysLate')}</span>
         <button className="btn btn-sm btn-outline-primary" disabled={busy}>
-          <i className="bi bi-lightning-charge me-1" />Analyze impact
+          <i className="bi bi-lightning-charge me-1" />{t('impact.analyze')}
         </button>
       </form>
       <ErrorAlert error={error} />
       {result && result.affected.length === 0 && (
-        <div className="alert alert-success py-2 small mb-0"><i className="bi bi-check2-circle me-1" />No unfinished task depends on this one.</div>
+        <div className="alert alert-success py-2 small mb-0"><i className="bi bi-check2-circle me-1" />{t('impact.none')}</div>
       )}
       {result && result.affected.length > 0 && (
         <>
           <div className={`alert py-2 small ${missed.length ? 'alert-warning' : 'alert-info'}`}>
-            {result.affected.length} downstream task(s), {delayed.length} finish later, {missed.length} miss their deadline.
+            {t('impact.summary', { total: result.affected.length, delayed: delayed.length, missed: missed.length })}
           </div>
           <div className="table-responsive">
             <table className="table table-sm align-middle small mb-0">
               <thead>
-                <tr><th>Task</th><th>Depth</th><th>Deadline</th><th>Baseline finish</th><th>Projected finish</th><th>Added delay</th><th>Past deadline</th></tr>
+                <tr><th>{t('common.task')}</th><th>{t('impact.depth')}</th><th>{t('common.deadline')}</th><th>{t('impact.baseline')}</th><th>{t('impact.projected')}</th><th>{t('impact.added')}</th><th>{t('impact.past')}</th></tr>
               </thead>
               <tbody>
                 {result.affected.map((a) => (
@@ -96,8 +98,8 @@ function ImpactPanel({ task, autoRun = false, onOpenTask }) {
                     <td>{formatDate(a.deadline)}</td>
                     <td>{formatDate(a.baseline_finish)}</td>
                     <td>{formatDate(a.projected_finish)}</td>
-                    <td>{a.additional_delay_days}d</td>
-                    <td>{a.slip_days === null ? '—' : a.slip_days > 0 ? <strong className="text-danger">+{a.slip_days}d</strong> : <span className="text-success">on time</span>}</td>
+                    <td>{t('common.days', { n: a.additional_delay_days })}</td>
+                    <td>{a.slip_days === null ? '—' : a.slip_days > 0 ? <strong className="text-danger">+{t('common.days', { n: a.slip_days })}</strong> : <span className="text-success">{t('impact.onTime')}</span>}</td>
                   </tr>
                 ))}
               </tbody>
@@ -119,15 +121,16 @@ const formFromTask = (t) => ({
 })
 
 function ChainList({ items, onOpen, empty }) {
+  const { t } = useI18n()
   if (items.length === 0) return <div className="small text-body-tertiary">{empty}</div>
   return (
     <div className="d-flex flex-wrap gap-1">
-      {items.map((t) => (
-        <button key={t.task_id} type="button" onClick={() => onOpen(t.task_id)}
-          className={`btn btn-sm chain-chip ${t.status === 'done' ? 'btn-outline-success' : 'btn-outline-secondary'}`}
-          title={`${t.depth} step(s) away`}>
-          #{t.task_id} {t.title}
-          <span className="badge text-bg-light ms-1">{t.depth}</span>
+      {items.map((item) => (
+        <button key={item.task_id} type="button" onClick={() => onOpen(item.task_id)}
+          className={`btn btn-sm chain-chip ${item.status === 'done' ? 'btn-outline-success' : 'btn-outline-secondary'}`}
+          title={t('task.stepsAway', { count: item.depth })}>
+          #{item.task_id} {item.title}
+          <span className="badge text-bg-light ms-1">{item.depth}</span>
         </button>
       ))}
     </div>
@@ -137,6 +140,7 @@ function ChainList({ items, onOpen, empty }) {
 export default function TaskModal({ taskId, initialTab = 'deps', project, graph, onClose, onChanged, onOpenTask }) {
   const confirm = useConfirm()
   const toast = useToast()
+  const { t } = useI18n()
   const [task, setTask] = useState(null)
   const [form, setForm] = useState(null)
   const [baseline, setBaseline] = useState(null)
@@ -149,11 +153,11 @@ export default function TaskModal({ taskId, initialTab = 'deps', project, graph,
   // Reloading after a status or dependency change keeps unsaved edits in the form.
   const load = useCallback(
     (resetForm = true) =>
-      api.task(taskId).then((t) => {
-        if (t.project_id !== project.project_id) throw new Error('This task does not belong to this project.')
-        setTask(t)
+      api.task(taskId).then((loaded) => {
+        if (loaded.project_id !== project.project_id) throw new Error(translateNow('error.wrongProject'))
+        setTask(loaded)
         if (resetForm) {
-          const initial = formFromTask(t)
+          const initial = formFromTask(loaded)
           setBaseline(initial)
           setForm(initial)
         }
@@ -201,14 +205,14 @@ export default function TaskModal({ taskId, initialTab = 'deps', project, graph,
       estimated_days: Number(form.estimated_days),
     }
     const changes = Object.fromEntries(edited.map((key) => [key, values[key]]))
-    act(() => api.updateTask(taskId, changes), { message: 'Task saved', resetForm: true })
+    act(() => api.updateTask(taskId, changes), { message: t('task.saved'), resetForm: true })
   }
 
   async function requestClose() {
     if (dirty && !(await confirm({
-      title: 'Discard changes?',
-      body: 'You have unsaved changes to this task.',
-      confirmLabel: 'Discard',
+      title: t('task.discardTitle'),
+      body: t('task.discardBody'),
+      confirmLabel: t('common.discard'),
       danger: true,
     }))) return
     onClose()
@@ -216,23 +220,21 @@ export default function TaskModal({ taskId, initialTab = 'deps', project, graph,
 
   async function archive() {
     const ok = await confirm({
-      title: 'Archive task',
+      title: t('task.archiveTitle'),
       body: (
         <>
-          Move <strong>#{task.task_id} {task.title}</strong> to the project Archive?
-          You can still open it there and see its history.
-          If this task is unfinished, tasks that depend on it will still be blocked.
-          {dirty && ' Unsaved changes will be discarded.'}
+          {t('task.archiveBody', { task: <strong>#{task.task_id} {task.title}</strong> })}
+          {dirty && t('task.archiveDiscard')}
         </>
       ),
-      confirmLabel: 'Archive task',
+      confirmLabel: t('task.archiveTitle'),
     })
     if (!ok) return
     setBusy(true)
     setError(null)
     try {
       await api.archiveTask(taskId)
-      toast(`Task #${taskId} moved to Archive`)
+      toast(t('task.archived', { id: taskId }))
       onChanged()
       onClose()
     } catch (err) {
@@ -249,15 +251,15 @@ export default function TaskModal({ taskId, initialTab = 'deps', project, graph,
     .map((n) => ({
       ...n,
       reason: forbidden.has(n.task_id)
-        ? 'depends on this task'
+        ? t('task.reasonDepends')
         : started && n.status !== 'done'
-          ? 'not done, and this task has started'
+          ? t('task.reasonStarted')
           : null,
     }))
 
   return (
     <Modal
-      title={task ? <span><span className="text-body-tertiary me-2">#{task.task_id}</span>{task.title}</span> : 'Task'}
+      title={task ? <span><span className="text-body-tertiary me-2">#{task.task_id}</span>{task.title}</span> : t('task.dialog')}
       onClose={requestClose}
       size="modal-xl"
     >
@@ -284,23 +286,23 @@ export default function TaskModal({ taskId, initialTab = 'deps', project, graph,
             {task.archived_at && (
               <div className="alert alert-secondary py-2 small">
                 <i className="bi bi-archive me-1" aria-hidden="true" />
-                Archived <time dateTime={task.archived_at}>{formatDateTime(task.archived_at)}</time>
+                {t('task.archivedAt', { date: <time dateTime={task.archived_at}>{formatDateTime(task.archived_at)}</time> })}
               </div>
             )}
             {task.is_blocked && (
               <div className="alert alert-danger py-2 small">
                 <i className="bi bi-lock-fill me-1" />
-                Blocked: {task.open_prerequisite_count} prerequisite(s) are not done yet. It cannot be started or completed.
+                {t('task.blocked', { count: task.open_prerequisite_count })}
               </div>
             )}
-            <div className="btn-group w-100 mb-3" role="group" aria-label="Change status">
+            <div className="btn-group w-100 mb-3" role="group" aria-label={t('task.changeStatus')}>
               {STATUSES.map((s) => (
                 <button key={s.value} type="button"
                   className={`btn btn-sm ${task.status === s.value ? `btn-${s.color}` : `btn-outline-${s.color}`}`}
                   disabled={busy || task.status === s.value || (task.is_blocked && s.value !== 'todo')}
                   onClick={() => {
                     const unblocked = s.value === 'done' ? newlyUnblockedTasks(taskId, graph) : []
-                    const message = formatUnblockedToast(`Moved to ${s.label}`, unblocked)
+                    const message = formatUnblockedToast(t('task.movedTo', { status: s.label }), unblocked)
                     act(() => api.updateTask(taskId, { status: s.value }), { message })
                   }}>
                   <i className={`bi ${s.icon} me-1`} />{s.label}
@@ -309,67 +311,67 @@ export default function TaskModal({ taskId, initialTab = 'deps', project, graph,
             </div>
             <form onSubmit={save}>
               <div className="mb-2">
-                <label className="form-label small mb-1" htmlFor="et">Title</label>
+                <label className="form-label small mb-1" htmlFor="et">{t('common.title')}</label>
                 <input id="et" className="form-control form-control-sm" required maxLength={200} value={form.title} onChange={set('title')} />
               </div>
               <div className="mb-2">
-                <label className="form-label small mb-1" htmlFor="ed">Description</label>
+                <label className="form-label small mb-1" htmlFor="ed">{t('common.description')}</label>
                 <textarea id="ed" className="form-control form-control-sm" rows={3} maxLength={10000} value={form.description} onChange={set('description')} />
               </div>
               <div className="row g-2 mb-3">
                 <div className="col-6">
-                  <label className="form-label small mb-1" htmlFor="ep">Priority</label>
+                  <label className="form-label small mb-1" htmlFor="ep">{t('common.priority')}</label>
                   <select id="ep" className="form-select form-select-sm" value={form.priority} onChange={set('priority')}>
                     {PRIORITIES.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
                   </select>
                 </div>
                 <div className="col-6">
-                  <label className="form-label small mb-1" htmlFor="ea">Assignee</label>
+                  <label className="form-label small mb-1" htmlFor="ea">{t('common.assignee')}</label>
                   <select id="ea" className="form-select form-select-sm" value={form.assignee_id} onChange={set('assignee_id')}>
-                    <option value="">Unassigned</option>
+                    <option value="">{t('common.unassigned')}</option>
                     {project.members.map((m) => <option key={m.user_id} value={m.user_id}>{m.full_name}</option>)}
                   </select>
                 </div>
                 <div className="col-6">
-                  <label className="form-label small mb-1" htmlFor="edl">Deadline</label>
+                  <label className="form-label small mb-1" htmlFor="edl">{t('common.deadline')}</label>
                   <input id="edl" type="date" className="form-control form-control-sm" value={form.deadline} onChange={set('deadline')} />
                 </div>
                 <div className="col-6">
-                  <label className="form-label small mb-1" htmlFor="ee">Estimate (days)</label>
+                  <label className="form-label small mb-1" htmlFor="ee">{t('common.estimateDays')}</label>
                   <input id="ee" type="number" min={1} max={365} required className="form-control form-control-sm" value={form.estimated_days} onChange={set('estimated_days')} />
                 </div>
               </div>
               <div className="d-flex justify-content-between align-items-center gap-2">
                 {!task.archived_at && (
                   <button type="button" className="btn btn-sm btn-outline-secondary" onClick={archive} disabled={busy}>
-                    <i className="bi bi-archive me-1" aria-hidden="true" />Archive task
+                    <i className="bi bi-archive me-1" aria-hidden="true" />{t('task.archiveTitle')}
                   </button>
                 )}
                 <div className="d-flex align-items-center gap-2 ms-auto">
                   {dirty && (
                     <>
-                      <span className="small text-warning-emphasis">Unsaved changes</span>
-                      <button type="button" className="btn btn-sm btn-light" onClick={() => setForm(baseline)}>Reset</button>
+                      <span className="small text-warning-emphasis">{t('task.unsaved')}</span>
+                      <button type="button" className="btn btn-sm btn-light" onClick={() => setForm(baseline)}>{t('common.reset')}</button>
                     </>
                   )}
                   <button className="btn btn-sm btn-primary" disabled={busy || !dirty}>
-                    <i className="bi bi-check2 me-1" />Save
+                    <i className="bi bi-check2 me-1" />{t('common.save')}
                   </button>
                 </div>
               </div>
             </form>
             <div className="small text-body-tertiary mt-3">
-              Created {formatDateTime(task.created_at)} · updated {formatDateTime(task.updated_at)}
-              {task.completed_at && <> · completed {formatDateTime(task.completed_at)}</>}
+              {t('task.created', { created: formatDateTime(task.created_at), updated: formatDateTime(task.updated_at) })}
+              {task.completed_at && t('task.completed', { date: formatDateTime(task.completed_at) })}
             </div>
           </div>
 
           <div className="col-lg-7">
             <ul className="nav nav-tabs mb-3">
               {[
-                ['deps', 'bi-diagram-3', 'Dependencies'],
-                ['impact', 'bi-lightning-charge', 'Delay impact'],
-                ['history', 'bi-clock-history', `History (${task.history.length})`],
+                ['deps', 'bi-diagram-3', t('task.tabDeps')],
+                ['impact', 'bi-lightning-charge', t('task.tabImpact')],
+                ['history', 'bi-clock-history', t('task.tabHistory', { count: task.history.length })],
               ].map(([k, icon, label]) => (
                 <li className="nav-item" key={k}>
                   <button type="button" className={`nav-link ${tab === k ? 'active' : ''}`} aria-pressed={tab === k} onClick={() => setTab(k)}>
@@ -381,25 +383,25 @@ export default function TaskModal({ taskId, initialTab = 'deps', project, graph,
 
             {tab === 'deps' && (
               <>
-                <h6 className="small text-uppercase text-body-secondary fw-semibold">Prerequisites ({task.prerequisites.length})</h6>
+                <h6 className="small text-uppercase text-body-secondary fw-semibold">{t('task.prerequisites', { count: task.prerequisites.length })}</h6>
                 <ul className="list-group list-group-flush mb-2">
                   {task.prerequisites.map((p) => (
                     <TaskLink key={p.task_id} task={p} onOpen={onOpenTask}>
                       <button type="button" className="btn btn-sm btn-link p-0" disabled={busy}
-                        aria-label={`Replace prerequisite #${p.task_id}`}
+                        aria-label={t('task.replacePrereq', { id: p.task_id })}
                         onClick={() => { setReplacePrereq(p); setNewPrereq('') }}>
-                        Replace
+                        {t('common.replace')}
                       </button>
-                      <button type="button" className="btn btn-sm btn-link text-danger p-0" title="Remove dependency"
-                        aria-label={`Remove prerequisite #${p.task_id}`} disabled={busy}
-                        onClick={() => act(() => api.removeDependency(taskId, p.task_id), { message: 'Prerequisite removed' })}>
+                      <button type="button" className="btn btn-sm btn-link text-danger p-0" title={t('task.removeDependency')}
+                        aria-label={t('task.removePrereq', { id: p.task_id })} disabled={busy}
+                        onClick={() => act(() => api.removeDependency(taskId, p.task_id), { message: t('task.prereqRemoved') })}>
                         <i className="bi bi-x-lg" />
                       </button>
                     </TaskLink>
                   ))}
-                  {task.prerequisites.length === 0 && <li className="list-group-item small text-body-tertiary">None. This task can start any time.</li>}
+                  {task.prerequisites.length === 0 && <li className="list-group-item small text-body-tertiary">{t('task.noPrereqs')}</li>}
                 </ul>
-                {replacePrereq && <p className="small mb-1">Replacing {replacePrereq.title}</p>}
+                {replacePrereq && <p className="small mb-1">{t('task.replacing', { title: replacePrereq.title })}</p>}
                 <form className="d-flex gap-2 mb-4" onSubmit={async (e) => {
                   e.preventDefault()
                   if (!newPrereq) return
@@ -407,13 +409,13 @@ export default function TaskModal({ taskId, initialTab = 'deps', project, graph,
                   const saveLink = replacePrereq
                     ? () => api.replaceDependency(taskId, replacePrereq.task_id, nextId)
                     : () => api.addDependency(taskId, nextId)
-                  if (await act(saveLink, { message: replacePrereq ? 'Prerequisite replaced' : 'Prerequisite added' })) {
+                  if (await act(saveLink, { message: t(replacePrereq ? 'task.prereqReplaced' : 'task.prereqAdded') })) {
                     setReplacePrereq(null)
                     setNewPrereq('')
                   }
                 }}>
-                  <select className="form-select form-select-sm" value={newPrereq} onChange={(e) => setNewPrereq(e.target.value)} aria-label={replacePrereq ? 'Replacement prerequisite' : 'Add prerequisite'}>
-                    <option value="">Add a prerequisite…</option>
+                  <select className="form-select form-select-sm" value={newPrereq} onChange={(e) => setNewPrereq(e.target.value)} aria-label={t(replacePrereq ? 'task.replacementPrereq' : 'task.addPrereq')}>
+                    <option value="">{t('task.addPrereqOption')}</option>
                     {candidates.map((n) => (
                       <option key={n.task_id} value={n.task_id} disabled={Boolean(n.reason)}>
                         #{n.task_id} {n.title}{n.reason ? ` (${n.reason})` : ''}
@@ -421,30 +423,30 @@ export default function TaskModal({ taskId, initialTab = 'deps', project, graph,
                     ))}
                   </select>
                   <button className="btn btn-sm btn-outline-primary text-nowrap" disabled={!newPrereq || busy}>
-                    <i className="bi bi-link-45deg me-1" />{replacePrereq ? 'Replace' : 'Link'}
+                    <i className="bi bi-link-45deg me-1" />{t(replacePrereq ? 'common.replace' : 'task.link')}
                   </button>
                   {replacePrereq && (
                     <button type="button" className="btn btn-sm btn-light" disabled={busy}
-                      onClick={() => { setReplacePrereq(null); setNewPrereq('') }}>Cancel</button>
+                      onClick={() => { setReplacePrereq(null); setNewPrereq('') }}>{t('common.cancel')}</button>
                   )}
                 </form>
 
-                <h6 className="small text-uppercase text-body-secondary fw-semibold">Waiting on this task ({task.dependents.length})</h6>
+                <h6 className="small text-uppercase text-body-secondary fw-semibold">{t('task.waitingOnThis', { count: task.dependents.length })}</h6>
                 <ul className="list-group list-group-flush mb-4">
                   {task.dependents.map((d) => <TaskLink key={d.task_id} task={d} onOpen={onOpenTask} />)}
-                  {task.dependents.length === 0 && <li className="list-group-item small text-body-tertiary">No task depends on this one.</li>}
+                  {task.dependents.length === 0 && <li className="list-group-item small text-body-tertiary">{t('task.noDependents')}</li>}
                 </ul>
 
                 <details className="small">
                   <summary className="text-body-secondary">
-                    Full chain: {task.all_prerequisites.length} upstream, {task.all_dependents.length} downstream task(s)
+                    {t('task.fullChain', { up: task.all_prerequisites.length, down: task.all_dependents.length })}
                   </summary>
                   <div className="mt-2">
-                    <div className="fw-semibold mb-1">Everything this task waits on</div>
-                    <ChainList items={task.all_prerequisites} onOpen={onOpenTask} empty="Nothing." />
-                    <div className="fw-semibold mt-3 mb-1">Everything that waits on this task</div>
-                    <ChainList items={task.all_dependents} onOpen={onOpenTask} empty="Nothing." />
-                    <div className="text-body-tertiary mt-2">The number on each task is how many links away it is.</div>
+                    <div className="fw-semibold mb-1">{t('task.waitsOn')}</div>
+                    <ChainList items={task.all_prerequisites} onOpen={onOpenTask} empty={t('common.nothing')} />
+                    <div className="fw-semibold mt-3 mb-1">{t('task.waitedBy')}</div>
+                    <ChainList items={task.all_dependents} onOpen={onOpenTask} empty={t('common.nothing')} />
+                    <div className="text-body-tertiary mt-2">{t('task.chainHint')}</div>
                   </div>
                 </details>
               </>
@@ -458,7 +460,7 @@ export default function TaskModal({ taskId, initialTab = 'deps', project, graph,
                   <li key={h.history_id} className="d-flex gap-2 mb-2 small">
                     <Avatar name={h.changed_by_name || '?'} size={22} />
                     <div>
-                      <span className="fw-semibold">{h.changed_by_name || 'Someone'}</span> {describeHistory(h)}
+                      <span className="fw-semibold">{h.changed_by_name || t('common.someone')}</span> {describeHistory(h)}
                       <div className="text-body-tertiary">{formatDateTime(h.changed_at)}</div>
                     </div>
                   </li>

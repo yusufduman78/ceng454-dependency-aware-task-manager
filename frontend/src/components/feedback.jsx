@@ -1,13 +1,15 @@
 // App-wide confirmation dialog and toast notifications.
 import { createContext, useCallback, useContext, useRef, useState } from 'react'
+import { useI18n } from '../i18n/index.jsx'
 import { Modal } from './ui.jsx'
 
 const ConfirmContext = createContext(null)
 const ToastContext = createContext(null)
 
 function ConfirmDialog({ options, onAnswer }) {
+  const { t } = useI18n()
   const [typed, setTyped] = useState('')
-  const { title, body, confirmLabel = 'Confirm', danger = false, requireText } = options
+  const { title, body, confirmLabel = t('common.confirm'), danger = false, requireText } = options
   const blocked = Boolean(requireText) && typed.trim() !== requireText
   return (
     <Modal
@@ -16,7 +18,7 @@ function ConfirmDialog({ options, onAnswer }) {
       onClose={() => onAnswer(false)}
       footer={
         <>
-          <button type="button" className="btn btn-light" onClick={() => onAnswer(false)}>Cancel</button>
+          <button type="button" className="btn btn-light" onClick={() => onAnswer(false)}>{t('common.cancel')}</button>
           <button
             type="button"
             className={`btn ${danger ? 'btn-danger' : 'btn-primary'}`}
@@ -33,7 +35,7 @@ function ConfirmDialog({ options, onAnswer }) {
       {requireText && (
         <form onSubmit={(e) => { e.preventDefault(); if (!blocked) onAnswer(true) }}>
           <label className="form-label small mt-3" htmlFor="confirm-text">
-            Type <strong>{requireText}</strong> to confirm
+            {t('common.typeToConfirm', { text: <strong>{requireText}</strong> })}
           </label>
           <input id="confirm-text" className="form-control" autoFocus value={typed} onChange={(e) => setTyped(e.target.value)} />
         </form>
@@ -46,6 +48,7 @@ export function FeedbackProvider({ children }) {
   const [dialog, setDialog] = useState(null)
   const [toasts, setToasts] = useState([])
   const nextId = useRef(1)
+  const { t } = useI18n()
 
   const confirm = useCallback(
     (options) => new Promise((resolve) => setDialog({ options, resolve })),
@@ -77,14 +80,14 @@ export function FeedbackProvider({ children }) {
           />
         )}
         <div className="toast-container position-fixed bottom-0 end-0 p-3" style={{ zIndex: 2000 }} aria-live="polite">
-          {toasts.map((t) => (
-            <div key={t.id} className={`toast show align-items-center border-0 text-bg-${t.tone}`} role="status">
+          {toasts.map((toastItem) => (
+            <div key={toastItem.id} className={`toast show align-items-center border-0 text-bg-${toastItem.tone}`} role="status">
               <div className="d-flex">
                 <div className="toast-body">
-                  <i className={`bi ${t.tone === 'success' ? 'bi-check-circle' : 'bi-info-circle'} me-2`} />
-                  {t.message}
+                  <i className={`bi ${toastItem.tone === 'success' ? 'bi-check-circle' : 'bi-info-circle'} me-2`} />
+                  {toastItem.message}
                 </div>
-                <button type="button" className="btn-close btn-close-white me-2 m-auto" aria-label="Close" onClick={() => dismiss(t.id)} />
+                <button type="button" className="btn-close btn-close-white me-2 m-auto" aria-label={t('common.close')} onClick={() => dismiss(toastItem.id)} />
               </div>
             </div>
           ))}

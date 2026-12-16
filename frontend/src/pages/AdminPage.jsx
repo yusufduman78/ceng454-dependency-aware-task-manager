@@ -5,9 +5,11 @@ import { useAuth } from '../auth.jsx'
 import { useConfirm, useToast } from '../components/feedback.jsx'
 import { Avatar, ErrorAlert, Modal, Spinner, useTitle } from '../components/ui.jsx'
 import { StatCard } from '../components/StatCard.jsx'
+import { useI18n } from '../i18n/index.jsx'
 import { describeHistory, formatDate, formatDateTime, plural } from '../lib/format.js'
 
 function Overview() {
+  const { t: tr } = useI18n()
   const [data, setData] = useState(null)
   const [error, setError] = useState(null)
   useEffect(() => {
@@ -18,16 +20,16 @@ function Overview() {
   const t = data.totals
   return (
     <div className="row g-3">
-      <div className="col-6 col-xl-3"><StatCard label="Users" value={t.users} icon="bi-people" hint={plural(t.admins, 'administrator')} /></div>
-      <div className="col-6 col-xl-3"><StatCard label="Projects" value={t.projects} icon="bi-folder2" tone="info" /></div>
-      <div className="col-6 col-xl-3"><StatCard label="Tasks" value={t.tasks} icon="bi-list-task" tone="success" hint={`${t.done_tasks} done · ${t.dependencies} dependency links`} /></div>
-      <div className="col-6 col-xl-3"><StatCard label="Overdue" value={t.overdue_tasks} icon="bi-exclamation-octagon" tone="danger" hint={`${t.blocked_tasks} blocked`} /></div>
+      <div className="col-6 col-xl-3"><StatCard label={tr('admin.users')} value={t.users} icon="bi-people" hint={plural(t.admins, 'administrator')} /></div>
+      <div className="col-6 col-xl-3"><StatCard label={tr('admin.projects')} value={t.projects} icon="bi-folder2" tone="info" /></div>
+      <div className="col-6 col-xl-3"><StatCard label={tr('common.tasks')} value={t.tasks} icon="bi-list-task" tone="success" hint={tr('admin.tasksHint', { done: t.done_tasks, links: t.dependencies })} /></div>
+      <div className="col-6 col-xl-3"><StatCard label={tr('common.overdue')} value={t.overdue_tasks} icon="bi-exclamation-octagon" tone="danger" hint={tr('admin.blocked', { count: t.blocked_tasks })} /></div>
       <div className="col-12 col-xl-7">
         <div className="card border-0 shadow-sm h-100">
-          <div className="card-header bg-transparent fw-semibold"><i className="bi bi-folder2 me-2" />All projects</div>
+          <div className="card-header bg-transparent fw-semibold"><i className="bi bi-folder2 me-2" />{tr('admin.allProjects')}</div>
           <div className="table-responsive">
             <table className="table table-sm align-middle mb-0">
-              <thead><tr><th>Project</th><th>Owner</th><th className="text-end">Members</th><th className="text-end">Tasks</th><th className="text-end">Overdue</th><th style={{ width: '22%' }}>Done</th></tr></thead>
+              <thead><tr><th>{tr('admin.project')}</th><th>{tr('common.owner')}</th><th className="text-end">{tr('admin.members')}</th><th className="text-end">{tr('common.tasks')}</th><th className="text-end">{tr('common.overdue')}</th><th style={{ width: '22%' }}>{tr('admin.done')}</th></tr></thead>
               <tbody>
                 {data.projects.map((p) => (
                   <tr key={p.project_id}>
@@ -51,12 +53,15 @@ function Overview() {
       </div>
       <div className="col-12 col-xl-5">
         <div className="card border-0 shadow-sm h-100">
-          <div className="card-header bg-transparent fw-semibold"><i className="bi bi-clock-history me-2" />Recent task activity</div>
+          <div className="card-header bg-transparent fw-semibold"><i className="bi bi-clock-history me-2" />{tr('admin.recent')}</div>
           <ul className="list-group list-group-flush small">
             {data.recent_activity.map((h) => (
               <li key={h.history_id} className="list-group-item">
-                <strong>@{h.changed_by_username || 'unknown'}</strong>{' '}
-                {h.change_type === 'created' ? 'created' : `${describeHistory(h)} on`} <em>#{h.task_id} {h.task_title}</em>
+                {tr(h.field_name === 'archived_at' ? 'activity.archived' : h.change_type === 'created' ? 'activity.created' : 'activity.changed', {
+                  who: <strong>@{h.changed_by_username || tr('admin.unknown')}</strong>,
+                  action: describeHistory(h),
+                  task: <em>#{h.task_id} {h.task_title}</em>,
+                })}
                 <div className="text-body-tertiary">{h.project_name} · {formatDateTime(h.changed_at)}</div>
               </li>
             ))}
@@ -71,6 +76,7 @@ function Users() {
   const { user: me, refresh } = useAuth()
   const confirm = useConfirm()
   const toast = useToast()
+  const { t } = useI18n()
   const [users, setUsers] = useState(null)
   const [error, setError] = useState(null)
   const load = useCallback(() => api.adminUsers().then(setUsers).catch(setError), [])
@@ -81,18 +87,18 @@ function Users() {
   async function setRole(u, role) {
     const self = u.user_id === me.user_id
     const ok = await confirm({
-      title: 'Change role',
+      title: t('admin.changeRole'),
       body: self && role !== 'admin'
-        ? 'You are removing your own administrator role. You will lose access to this page.'
-        : <>Make <strong>{u.full_name}</strong> {role === 'admin' ? 'an administrator' : 'a regular user'}?</>,
-      confirmLabel: 'Change role',
+        ? t('admin.selfDemote')
+        : t(role === 'admin' ? 'admin.makeAdmin' : 'admin.makeRegular', { name: <strong>{u.full_name}</strong> }),
+      confirmLabel: t('admin.changeRole'),
       danger: role !== 'admin',
     })
     if (!ok) return
     setError(null)
     try {
       await api.setRole(u.user_id, role)
-      toast(`${u.full_name} is now ${role === 'admin' ? 'an administrator' : 'a regular user'}`)
+      toast(t(role === 'admin' ? 'admin.nowAdmin' : 'admin.nowRegular', { name: u.full_name }))
       if (self) await refresh()
       load()
     } catch (err) {
@@ -107,7 +113,7 @@ function Users() {
       <div className="card border-0 shadow-sm">
         <div className="table-responsive">
           <table className="table align-middle mb-0">
-            <thead><tr><th>User</th><th>Joined</th><th className="text-end">Projects</th><th className="text-end">Owned</th><th className="text-end">Open tasks</th><th>Role</th></tr></thead>
+            <thead><tr><th>{t('admin.user')}</th><th>{t('admin.joined')}</th><th className="text-end">{t('admin.projects')}</th><th className="text-end">{t('admin.owned')}</th><th className="text-end">{t('admin.openTasks')}</th><th>{t('admin.role')}</th></tr></thead>
             <tbody>
               {users.map((u) => (
                 <tr key={u.user_id}>
@@ -117,10 +123,10 @@ function Users() {
                   <td className="text-end">{u.owned_projects}</td>
                   <td className="text-end">{u.open_tasks}</td>
                   <td>
-                    <select className="form-select form-select-sm w-auto" value={u.role} aria-label={`Role of ${u.username}`}
+                    <select className="form-select form-select-sm w-auto" value={u.role} aria-label={t('admin.roleOf', { username: u.username })}
                       onChange={(e) => setRole(u, e.target.value)}>
-                      <option value="regular">Regular user</option>
-                      <option value="admin">Administrator</option>
+                      <option value="regular">{t('role.regular')}</option>
+                      <option value="admin">{t('role.admin')}</option>
                     </select>
                   </td>
                 </tr>
@@ -139,6 +145,7 @@ function Ddl() {
   const [busy, setBusy] = useState(null)
   const [preview, setPreview] = useState(null)
   const toast = useToast()
+  const { t } = useI18n()
 
   useEffect(() => {
     api.ddl().then(setItems).catch(setError)
@@ -149,7 +156,7 @@ function Ddl() {
     setError(null)
     try {
       setItems(await (o.exists ? api.ddlDrop(o.name) : api.ddlCreate(o.name)))
-      toast(`${o.exists ? 'Dropped' : 'Created'} ${o.kind} ${o.name}`)
+      toast(t(o.exists ? 'admin.dropped' : 'admin.createdObject', { kind: o.kind, name: o.name }))
     } catch (err) {
       setError(err)
     } finally {
@@ -167,12 +174,17 @@ function Ddl() {
   }
 
   if (!items) return error ? <ErrorAlert error={error} /> : <Spinner />
-  const groups = [['view', 'Reporting views', 'bi-table'], ['index', 'Indexes', 'bi-lightning']]
+  const groups = [['view', t('admin.views'), 'bi-table'], ['index', t('admin.indexes'), 'bi-lightning']]
   return (
     <>
       <p className="text-body-secondary small">
-        Predefined, reviewed SQL statements. Creating or dropping them runs <code>CREATE VIEW</code>, <code>DROP VIEW</code>,{' '}
-        <code>CREATE INDEX</code> or <code>DROP INDEX</code> on the database; pgAudit records each statement in the database log.
+        {t('admin.ddlIntro', {
+          statements: (
+            <>
+              <code>CREATE VIEW</code>, <code>DROP VIEW</code>, <code>CREATE INDEX</code> {t('admin.or')} <code>DROP INDEX</code>
+            </>
+          ),
+        })}
       </p>
       <ErrorAlert error={error} onClose={() => setError(null)} />
       {groups.map(([kind, title, icon]) => (
@@ -188,7 +200,7 @@ function Ddl() {
                         <div className="fw-semibold">{o.title}</div>
                         <code className="small">{o.name}</code>
                       </div>
-                      <span className={`badge ${o.exists ? 'text-bg-success' : 'text-bg-secondary'}`}>{o.exists ? 'Exists' : 'Not created'}</span>
+                      <span className={`badge ${o.exists ? 'text-bg-success' : 'text-bg-secondary'}`}>{t(o.exists ? 'admin.exists' : 'admin.notCreated')}</span>
                     </div>
                     <p className="small text-body-secondary my-2">{o.description}</p>
                     <details className="small mb-2">
@@ -201,7 +213,7 @@ function Ddl() {
                         {o.exists ? `DROP ${kind.toUpperCase()}` : `CREATE ${kind.toUpperCase()}`}
                       </button>
                       {kind === 'view' && o.exists && (
-                        <button className="btn btn-sm btn-outline-secondary" onClick={() => open(o)}><i className="bi bi-eye me-1" />Show rows</button>
+                        <button className="btn btn-sm btn-outline-secondary" onClick={() => open(o)}><i className="bi bi-eye me-1" />{t('admin.showRows')}</button>
                       )}
                     </div>
                   </div>
@@ -213,7 +225,7 @@ function Ddl() {
       ))}
       {preview && (
         <Modal title={<code>{preview.name}</code>} onClose={() => setPreview(null)} size="modal-xl">
-          {preview.rows.length === 0 ? <div className="text-body-secondary">The view returned no rows.</div> : (
+          {preview.rows.length === 0 ? <div className="text-body-secondary">{t('admin.noRows')}</div> : (
             <div className="table-responsive">
               <table className="table table-sm table-striped small mb-0">
                 <thead><tr>{preview.columns.map((c) => <th key={c}>{c}</th>)}</tr></thead>
@@ -232,12 +244,13 @@ function Ddl() {
 }
 
 export default function AdminPage() {
-  const tabs = [['', 'bi-speedometer2', 'Overview'], ['users', 'bi-person-gear', 'Users & roles'], ['ddl', 'bi-database-gear', 'Views & indexes']]
-  useTitle('Administration')
+  const { t } = useI18n()
+  const tabs = [['', 'bi-speedometer2', t('admin.tabOverview')], ['users', 'bi-person-gear', t('admin.tabUsers')], ['ddl', 'bi-database-gear', t('admin.tabDdl')]]
+  useTitle(t('admin.title'))
   return (
     <>
-      <h1 className="h3 mb-1">Administration</h1>
-      <div className="text-body-secondary small mb-3">System-wide reports, application roles and predefined database objects</div>
+      <h1 className="h3 mb-1">{t('admin.title')}</h1>
+      <div className="text-body-secondary small mb-3">{t('admin.subtitle')}</div>
       <ul className="nav nav-underline mb-4">
         {tabs.map(([path, icon, label]) => (
           <li className="nav-item" key={path}>

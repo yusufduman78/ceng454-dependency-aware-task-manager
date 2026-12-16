@@ -1,13 +1,15 @@
 // Small shared UI pieces built on Bootstrap classes.
 import { useEffect, useId, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { useI18n } from '../i18n/index.jsx'
 import { daysUntil, formatDate, priorityInfo, relativeDeadline, statusInfo } from '../lib/format.js'
 
 export function Spinner({ className = '' }) {
+  const { t } = useI18n()
   return (
     <div className={`d-flex justify-content-center py-4 ${className}`}>
       <div className="spinner-border text-primary" role="status">
-        <span className="visually-hidden">Loading…</span>
+        <span className="visually-hidden">{t('common.loading')}</span>
       </div>
     </div>
   )
@@ -15,6 +17,7 @@ export function Spinner({ className = '' }) {
 
 // `cycleHref`, given the rejected cycle's task ids, links to the graph that highlights it.
 export function ErrorAlert({ error, onClose, cycleHref }) {
+  const { t } = useI18n()
   if (!error) return null
   const cycle = error.detail?.cycle
   return (
@@ -24,7 +27,7 @@ export function ErrorAlert({ error, onClose, cycleHref }) {
         <div>{error.message || String(error)}</div>
         {cycle && (
           <div className="small mt-1">
-            Cycle:{' '}
+            {t('error.cycle')}{' '}
             {cycle.map((t, i) => (
               <span key={i}>
                 {i > 0 && <i className="bi bi-arrow-right mx-1" />}
@@ -33,18 +36,19 @@ export function ErrorAlert({ error, onClose, cycleHref }) {
             ))}
             {cycleHref && (
               <Link className="alert-link ms-2 text-nowrap" to={cycleHref(cycle.map((t) => t.task_id))}>
-                <i className="bi bi-diagram-3 me-1" />Show in graph
+                <i className="bi bi-diagram-3 me-1" />{t('common.showInGraph')}
               </Link>
             )}
           </div>
         )}
       </div>
-      {onClose && <button type="button" className="btn-close btn-sm" aria-label="Close" onClick={onClose} />}
+      {onClose && <button type="button" className="btn-close btn-sm" aria-label={t('common.close')} onClick={onClose} />}
     </div>
   )
 }
 
 export function StatusBadge({ status }) {
+  useI18n()
   const s = statusInfo(status)
   return (
     <span className={`badge rounded-pill text-bg-${s.color}`}>
@@ -55,12 +59,14 @@ export function StatusBadge({ status }) {
 }
 
 export function PriorityBadge({ priority }) {
+  useI18n()
   const p = priorityInfo(priority)
   return <span className={`badge priority-badge priority-${p.value}`}>{p.label}</span>
 }
 
 export function DeadlineText({ deadline, status, className = '' }) {
-  if (!deadline) return <span className={`text-body-tertiary ${className}`}>No deadline</span>
+  const { t } = useI18n()
+  if (!deadline) return <span className={`text-body-tertiary ${className}`}>{t('deadline.none')}</span>
   const n = daysUntil(deadline)
   const tone = status === 'done' ? 'text-body-secondary' : n < 0 ? 'text-danger fw-semibold' : n <= 2 ? 'text-warning-emphasis' : 'text-body-secondary'
   return (
@@ -98,6 +104,7 @@ export function Modal({ title, onClose, children, footer, size = '', centered = 
   const dialogRef = useRef(null)
   const lastFocus = useRef(null)
   const titleId = useId()
+  const { t } = useI18n()
   const onCloseRef = useRef(onClose)
   useEffect(() => {
     onCloseRef.current = onClose
@@ -149,7 +156,7 @@ export function Modal({ title, onClose, children, footer, size = '', centered = 
           <div className="modal-content shadow">
             <div className="modal-header">
               <h5 id={titleId} className="modal-title">{title}</h5>
-              <button type="button" className="btn-close" aria-label="Close" onClick={onClose} />
+              <button type="button" className="btn-close" aria-label={t('common.close')} onClick={onClose} />
             </div>
             <div className="modal-body">{children}</div>
             {footer && <div className="modal-footer">{footer}</div>}
@@ -173,9 +180,11 @@ export function EmptyState({ icon = 'bi-inbox', title, children }) {
 
 // Sets the browser tab title for the current page.
 export function useTitle(title) {
+  const { t } = useI18n()
+  const appName = t('app.name')
   useEffect(() => {
-    document.title = title ? `${title} · Task Manager` : 'Task Manager'
-  }, [title])
+    document.title = title ? `${title} · ${appName}` : appName
+  }, [title, appName])
 }
 
 // Runs `handler` when `key` is pressed outside form fields and open dialogs.

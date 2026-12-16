@@ -19,6 +19,9 @@ npm run build    # production build in dist/, served by the API at http://127.0.
 | `src/components/feedback.jsx` | Confirmation dialogs and toast notifications |
 | `src/lib/graph.js` | Layered graph layout with routed long edges, and reachability |
 | `src/lib/format.js` | Labels, dates, and history text |
+| `src/i18n/` | Interface text in English (`en.js`, default) and Turkish (`tr.js`), and the language switch |
+
+The interface is in English by default. The EN / TR switch in the top bar and on the sign-in page changes the interface text and date format, and the browser remembers the choice. Messages that come from the API, such as validation errors, stay in English. To add a message, put the same key in both `en.js` and `tr.js`; a test checks that the two files match.
 
 The interface hides actions a user cannot perform, but the API checks every permission itself.
 

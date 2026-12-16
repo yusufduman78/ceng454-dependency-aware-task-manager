@@ -8,15 +8,18 @@ import './styles.css'
 import App from './App.jsx'
 import { AuthProvider } from './auth.jsx'
 import { FeedbackProvider } from './components/feedback.jsx'
+import { I18nProvider } from './i18n/index.jsx'
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
-    <BrowserRouter>
-      <AuthProvider>
-        <FeedbackProvider>
-          <App />
-        </FeedbackProvider>
-      </AuthProvider>
-    </BrowserRouter>
+    <I18nProvider>
+      <BrowserRouter>
+        <AuthProvider>
+          <FeedbackProvider>
+            <App />
+          </FeedbackProvider>
+        </AuthProvider>
+      </BrowserRouter>
+    </I18nProvider>
   </StrictMode>,
 )

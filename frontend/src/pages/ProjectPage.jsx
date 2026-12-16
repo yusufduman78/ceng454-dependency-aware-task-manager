@@ -3,6 +3,7 @@ import { NavLink, Route, Routes, useLocation, useParams, useSearchParams } from 
 import { api } from '../api.js'
 import { ErrorAlert, Spinner, useHotkey, useTitle } from '../components/ui.jsx'
 import BoardView from '../components/BoardView.jsx'
+import { useI18n } from '../i18n/index.jsx'
 
 const GraphView = lazy(() => import('../components/GraphView.jsx'))
 const ReportsView = lazy(() => import('../components/ReportsView.jsx'))
@@ -27,6 +28,7 @@ function ProjectWorkspace({ projectId }) {
   const openTaskId = searchParams.get('task')
   const openTaskTab = searchParams.get('tab')
 
+  const { t } = useI18n()
   const reload = useCallback(() => setVersion((v) => v + 1), [])
   useTitle(project?.name)
   useHotkey('n', () => project && setCreating(true))
@@ -72,12 +74,12 @@ function ProjectWorkspace({ projectId }) {
   if (!project) return <Spinner />
 
   const tabs = [
-    ['', 'bi-kanban', 'Board'],
-    ['graph', 'bi-diagram-3', 'Dependency graph'],
-    ['reports', 'bi-bar-chart-line', 'Reports'],
-    ['activity', 'bi-clock-history', 'Activity'],
-    ['archive', 'bi-archive', 'Archive'],
-    ['settings', 'bi-people', project.is_owner ? 'Members & settings' : 'Members'],
+    ['', 'bi-kanban', t('tab.board')],
+    ['graph', 'bi-diagram-3', t('tab.graph')],
+    ['reports', 'bi-bar-chart-line', t('tab.reports')],
+    ['activity', 'bi-clock-history', t('tab.activity')],
+    ['archive', 'bi-archive', t('tab.archive')],
+    ['settings', 'bi-people', t(project.is_owner ? 'tab.settings' : 'tab.members')],
   ]
   const ctx = { project, graph, version, reload, openTask }
 
@@ -86,13 +88,13 @@ function ProjectWorkspace({ projectId }) {
       <div className="d-flex flex-wrap align-items-start justify-content-between gap-3 mb-3">
         <div>
           <div className="small text-body-secondary mb-1">
-            <NavLink to="/" className="text-reset text-decoration-none"><i className="bi bi-arrow-left me-1" />Projects</NavLink>
+            <NavLink to="/" className="text-reset text-decoration-none"><i className="bi bi-arrow-left me-1" />{t('project.back')}</NavLink>
           </div>
           <h1 className="h3 mb-1">{project.name}</h1>
           {project.description && <div className="text-body-secondary small">{project.description}</div>}
         </div>
-        <button className="btn btn-primary" onClick={() => setCreating(true)} title="New task (N)" aria-keyshortcuts="n">
-          <i className="bi bi-plus-lg me-1" /> New task
+        <button className="btn btn-primary" onClick={() => setCreating(true)} title={t('project.newTaskHint')} aria-keyshortcuts="n">
+          <i className="bi bi-plus-lg me-1" /> {t('project.newTask')}
         </button>
       </div>
 
